@@ -174,13 +174,13 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 from web import STATIC_DIR, render_template
-from routers import health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo
+from routers import health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo, oauth
 
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Route order matters only within a router; the routers themselves have disjoint paths.
-for _module in (health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo):
+for _module in (health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo, oauth):
     app.include_router(_module.router)
 
 if __name__ == "__main__":

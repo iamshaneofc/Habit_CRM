@@ -1,5 +1,5 @@
 from datetime import datetime, date, timezone
-from sqlalchemy import false, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
+from sqlalchemy import true as sa_true, false, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
 from sqlalchemy.orm import relationship
 from database import Base
 import schedule as schedule_module
@@ -28,6 +28,9 @@ class User(Base):
     # Security: bumping token_version revokes every JWT issued before (logout-all, password change/reset)
     email_verified = Column(Boolean, nullable=False, default=False, server_default=false())
     email_verified_at = Column(DateTime, nullable=True)
+    # "Continue with Google": stable Google account id; password_set is False for accounts created through Google
+    google_sub = Column(String(64), unique=True, index=True, nullable=True)
+    password_set = Column(Boolean, nullable=False, default=True, server_default=sa_true())
     # Email reminders (require a verified email); reminder_time is local "HH:MM"
     reminders_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
     reminder_time = Column(String(5), nullable=False, default="20:00", server_default="20:00")

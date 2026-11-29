@@ -28,6 +28,11 @@ async def delete_account_api(request: Request, payload: DeleteAccountRequest,
         raise HTTPException(status_code=403, detail="The shared demo account cannot be deleted.")
     if payload.confirm.strip() != "DELETE":
         raise HTTPException(status_code=400, detail='Type DELETE (in capitals) to confirm.')
+    if not current_user.password_set:
+        raise HTTPException(
+            status_code=400,
+            detail="Your account signs in with Google and has no password yet. Use 'Forgot password' on the sign-in "
+                   "page to set one, then delete your account.")
     if not auth.verify_password(payload.password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Password is incorrect.")
 

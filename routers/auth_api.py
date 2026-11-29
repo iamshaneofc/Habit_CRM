@@ -156,6 +156,8 @@ async def change_password_api(request: Request, payload: ChangePasswordRequest,
                      identifier=f"user:{current_user.id}")
     if current_user.email == "demo@habitcrm.com":
         raise HTTPException(status_code=403, detail="The demo account's password cannot be changed.")
+    if not current_user.password_set:
+        raise HTTPException(status_code=400, detail="Your account signs in with Google. Use 'Forgot password' on the sign-in page to set a password.")
     if not auth.verify_password(payload.current_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
     problem = auth.validate_password_strength(payload.new_password, current_user.email)
@@ -278,6 +280,7 @@ async def reset_password_api(request: Request, payload: ResetPasswordRequest, db
         raise invalid_link
 
     user.hashed_password = auth.hash_password(payload.new_password)
+    user.password_set = True
     user.token_version = int(user.token_version or 0) + 1
     user.failed_login_count = 0
     user.locked_until = None

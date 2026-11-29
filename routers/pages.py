@@ -1,6 +1,7 @@
 """HTML pages (dashboard, monthly, notes, login, register, onboarding)."""
 import os
 import timeutil
+import google_auth
 from datetime import date, datetime
 from typing import Optional
 
@@ -19,17 +20,22 @@ from web import render_template
 
 router = APIRouter()
 
+def _google_context(request: Request) -> dict:
+    code = request.query_params.get("error", "")
+    return {"google_enabled": google_auth.is_configured(),
+            "auth_error": google_auth.ERROR_CODES.get(code)}
+
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request, current_user: Optional[User] = Depends(get_current_user_optional)):
     if current_user:
         return RedirectResponse(url="/", status_code=303)
-    return render_template(request, "login.html")
+    return render_template(request, "login.html", _google_context(request))
 
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request, current_user: Optional[User] = Depends(get_current_user_optional)):
     if current_user:
         return RedirectResponse(url="/", status_code=303)
-    return render_template(request, "register.html")
+    return render_template(request, "register.html", _google_context(request))
 
 @router.get("/forgot-password", response_class=HTMLResponse)
 async def forgot_password_page(request: Request):
