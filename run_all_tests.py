@@ -57,6 +57,7 @@ TEST_SUITES = [
     ("Step 6: Email Verification", "tests/test_step6_email_verification.py"),
     ("Step 7: Per-User Timezones", "tests/test_step7_timezones.py"),
     ("Step 8: Data Rights (export/import/delete/legal)", "tests/test_step8_data_rights.py"),
+    ("Step 9: Schedules & Streak Freezes", "tests/test_step9_schedules.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),

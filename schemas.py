@@ -72,6 +72,19 @@ class HabitCreateRequest(BaseModel):
     color: Optional[str] = Field("#10b981", max_length=20)
     daily_target: Optional[int] = Field(1, ge=1, le=100)
     display_order: Optional[int] = 0
+    schedule_type: Optional[str] = Field(None, max_length=20)
+    schedule_days: Optional[List[int]] = None
+    weekly_target: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_schedule(self):
+        if self.schedule_type is not None or self.schedule_days is not None or self.weekly_target is not None:
+            import schedule
+            try:
+                schedule.normalize_schedule(self.schedule_type, self.schedule_days, self.weekly_target)
+            except ValueError as exc:
+                raise ValueError(str(exc))
+        return self
 
 class HabitUpdateRequest(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -82,6 +95,19 @@ class HabitUpdateRequest(BaseModel):
     daily_target: Optional[int] = Field(None, ge=1, le=100)
     is_active: Optional[bool] = None
     display_order: Optional[int] = None
+    schedule_type: Optional[str] = Field(None, max_length=20)
+    schedule_days: Optional[List[int]] = None
+    weekly_target: Optional[int] = None
+
+    @model_validator(mode="after")
+    def validate_schedule(self):
+        if self.schedule_type is not None:
+            import schedule
+            try:
+                schedule.normalize_schedule(self.schedule_type, self.schedule_days, self.weekly_target)
+            except ValueError as exc:
+                raise ValueError(str(exc))
+        return self
 
 class NoteCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
@@ -142,3 +168,7 @@ class VerifyEmailRequest(BaseModel):
 class DeleteAccountRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=256)
     confirm: str = Field(..., max_length=20)
+
+
+class FreezeRequest(BaseModel):
+    date: str = Field(..., max_length=10)  # YYYY-MM-DD

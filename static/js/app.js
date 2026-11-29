@@ -344,6 +344,9 @@ function openHabitModal() {
     document.getElementById("form-habit-color").value = "#10b981";
     document.getElementById("form-habit-target").value = "1";
     document.getElementById("form-habit-desc").value = "";
+    applyScheduleToForm({ schedule_type: "daily", schedule_days: [], weekly_target: 3 });
+    const fw = document.getElementById("freeze-wrap");
+    if (fw) fw.style.display = "none";
     document.getElementById("habit-modal").style.display = "flex";
     setTimeout(() => {
         const input = document.getElementById("form-habit-name");
@@ -361,6 +364,11 @@ function openEditModal(id, name, category, desc, icon, color, dailyTarget) {
     document.getElementById("form-habit-color").value = color;
     document.getElementById("form-habit-target").value = dailyTarget || 1;
     document.getElementById("form-habit-desc").value = desc;
+    const cached = (window.HABIT_CACHE || {})[String(id)] || {};
+    applyScheduleToForm(cached);
+    const fw = document.getElementById("freeze-wrap");
+    if (fw) fw.style.display = "block";
+    refreshFreezeInfo(id);
     document.getElementById("habit-modal").style.display = "flex";
     setTimeout(() => {
         const input = document.getElementById("form-habit-name");
@@ -405,7 +413,8 @@ async function handleHabitSubmit(event) {
             icon,
             color,
             daily_target: dailyTarget,
-            description: desc
+            description: desc,
+            ...readScheduleFromForm()
         };
 
         if (id) {
@@ -483,6 +492,8 @@ async function loadManageHabits() {
             fetch("/api/habits/archived")
         ]);
         const activeHabits = habitsRes.ok ? await habitsRes.json() : [];
+        window.HABIT_CACHE = window.HABIT_CACHE || {};
+        activeHabits.forEach(h => { window.HABIT_CACHE[String(h.id)] = h; });
         const archivedHabits = archivedRes.ok ? await archivedRes.json() : [];
 
         let html = '<div style="margin-bottom: 1rem;"><strong style="font-size: 0.8rem; color: #10b981; text-transform: uppercase; letter-spacing: 0.05em;">Active Focus Tracks (' + activeHabits.length + ')</strong></div>';
@@ -1776,5 +1787,69 @@ async function submitDeleteAccount() {
     } catch (e) {
         err.textContent = e.message;
         btn.disabled = false;
+    }
+}
+
+// ---- Schedules & streak freezes -----------------------------------------------
+function onScheduleTypeChange() {
+    const t = document.getElementById("form-habit-schedule").value;
+    document.getElementById("schedule-days-wrap").style.display = t === "weekdays" ? "block" : "none";
+    document.getElementById("schedule-count-wrap").style.display = t === "weekly_count" ? "block" : "none";
+}
+
+function applyScheduleToForm(habit) {
+    const type = habit.schedule_type || "daily";
+    document.getElementById("form-habit-schedule").value = type;
+    const days = habit.schedule_days || [];
+    document.querySelectorAll(".sched-day").forEach(cb => { cb.checked = days.includes(parseInt(cb.value, 10)); });
+    document.getElementById("form-habit-weekly-target").value = habit.weekly_target || 3;
+    onScheduleTypeChange();
+}
+
+function readScheduleFromForm() {
+    const type = document.getElementById("form-habit-schedule").value;
+    const out = { schedule_type: type };
+    if (type === "weekdays") {
+        out.schedule_days = Array.from(document.querySelectorAll(".sched-day:checked")).map(cb => parseInt(cb.value, 10));
+    } else if (type === "weekly_count") {
+        out.weekly_target = parseInt(document.getElementById("form-habit-weekly-target").value, 10) || 3;
+    }
+    return out;
+}
+
+async function refreshFreezeInfo(habitId) {
+    const info = document.getElementById("freeze-info");
+    if (!info) return;
+    info.textContent = "";
+    try {
+        const res = await fetch(`/api/habits/${habitId}/freezes`);
+        if (!res.ok) return;
+        const d = await res.json();
+        info.textContent = `${d.remaining_this_month} of ${d.monthly_limit} freezes left this month`;
+        const btn = document.getElementById("btn-freeze-today");
+        if (btn) btn.disabled = d.remaining_this_month <= 0;
+    } catch (e) { /* non-fatal */ }
+}
+
+async function freezeToday() {
+    const id = document.getElementById("form-habit-id").value;
+    if (!id) return;
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    // "today" must be the user's calendar day; the server validates it against their timezone
+    const todayLocal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    try {
+        const res = await fetch(`/api/habits/${id}/freeze`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ date: todayLocal })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not freeze today");
+        showToast(data.already_frozen ? "Today is already frozen." : "Today frozen ❄️ Your streak is safe.");
+        refreshFreezeInfo(id);
+        setTimeout(() => window.location.reload(), 900);
+    } catch (err) {
+        showToast(err.message);
     }
 }

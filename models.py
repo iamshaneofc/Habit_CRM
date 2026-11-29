@@ -2,6 +2,7 @@ from datetime import datetime, date, timezone
 from sqlalchemy import false, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
 from sqlalchemy.orm import relationship
 from database import Base
+import schedule as schedule_module
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -74,6 +75,10 @@ class Habit(Base):
     display_order = Column(Integer, default=0)
     activation_date = Column(Date, nullable=True)
     archived_at = Column(DateTime, nullable=True)
+    # Schedule: 'daily' | 'weekdays' (schedule_days = "0,2,4", Mon=0) | 'weekly_count' (weekly_target = N per week)
+    schedule_type = Column(String(20), nullable=False, default="daily", server_default="daily")
+    schedule_days = Column(String(20), nullable=True)
+    weekly_target = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=utc_now)
 
     # Relationships
@@ -103,6 +108,10 @@ class Habit(Base):
             "display_order": self.display_order,
             "activation_date": self.activation_date.isoformat() if self.activation_date else None,
             "archived_at": self.archived_at.isoformat() if self.archived_at else None,
+            "schedule_type": self.schedule_type or "daily",
+            "schedule_days": schedule_module.parse_days(self.schedule_days),
+            "weekly_target": self.weekly_target,
+            "schedule_label": schedule_module.describe(self.schedule_type, self.schedule_days, self.weekly_target),
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 
@@ -202,3 +211,18 @@ class AuthToken(Base):
     expires_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+
+class StreakFreeze(Base):
+    """A day the user froze for a habit (sick day, travel...): neutral for streaks, excluded from percentages."""
+    __tablename__ = "streak_freezes"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    habit_id = Column(Integer, ForeignKey("habits.id", ondelete="CASCADE"), nullable=False, index=True)
+    date = Column(Date, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+    __table_args__ = (
+        UniqueConstraint("habit_id", "date", name="uq_streak_freeze_habit_date"),
+    )

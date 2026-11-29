@@ -13,7 +13,8 @@ from typing import Any, Dict
 
 from sqlalchemy.orm import Session
 
-from models import AuthToken, Habit, HabitLog, Note, RateLimitEvent, User
+from models import AuthToken, Habit, HabitLog, Note, RateLimitEvent, StreakFreeze, User
+import schedule
 
 MAX_IMPORT_BYTES = 10 * 1024 * 1024
 MAX_HABITS = 200
@@ -131,7 +132,13 @@ def import_user_data(db: Session, user: User, data: Dict[str, Any]) -> Dict[str,
                 if isinstance(subtopics, list):
                     subtopics = ", ".join(str(s).strip() for s in subtopics if str(s).strip())
                 activation = item.get("activation_date")
+                try:
+                    stype, sdays, starget = schedule.normalize_schedule(
+                        item.get("schedule_type"), item.get("schedule_days"), item.get("weekly_target"))
+                except ValueError:
+                    stype, sdays, starget = schedule.SCHEDULE_DAILY, None, None
                 habit = Habit(
+                    schedule_type=stype, schedule_days=sdays, weekly_target=starget,
                     user_id=user.id,
                     name=name,
                     category=_text(item.get("category"), "habit.category", 50, default="General") or "General",
@@ -222,6 +229,7 @@ def delete_account(db: Session, user: User) -> None:
     if habit_ids:
         db.query(HabitLog).filter(HabitLog.habit_id.in_(habit_ids)).delete(synchronize_session=False)
     db.query(Note).filter(Note.user_id == uid).delete(synchronize_session=False)
+    db.query(StreakFreeze).filter(StreakFreeze.user_id == uid).delete(synchronize_session=False)
     db.query(Habit).filter(Habit.user_id == uid).delete(synchronize_session=False)
     db.query(AuthToken).filter(AuthToken.user_id == uid).delete(synchronize_session=False)
     db.query(RateLimitEvent).filter(RateLimitEvent.identifier == f"user:{uid}").delete(synchronize_session=False)

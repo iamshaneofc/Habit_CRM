@@ -2839,6 +2839,7 @@ html[data-theme="light"] body {
                                                 <div class="domain-title-line">
                                                     <span class="domain-dot" style="background-color: {{ row.habit.color }};"></span>
                                                     <strong class="domain-label">{{ row.habit.name }}</strong>
+                                                    {% if row.schedule_label != 'Daily' %}<span class="schedule-badge" title="Schedule: {{ row.schedule_label }}">{{ row.schedule_label }}</span>{% endif %}
                                                     {% if row.habit.description %}
                                                         <span class="domain-hover-hint" title="Hover to view tags">🏷️</span>
                                                     {% endif %}
@@ -2858,7 +2859,7 @@ html[data-theme="light"] body {
                                         <!-- 7 Day Columns with Hours Chips -->
                                         {% for day_stat in row.days %}
                                             {% set d_idx = loop.index0 %}
-                                            <td class="td-day-cell {% if day_stat.is_today %}td-active-day{% endif %}">
+                                            <td class="td-day-cell {% if day_stat.is_today %}td-active-day{% endif %}{% if not day_stat.is_scheduled %} rest-day{% endif %}{% if day_stat.is_frozen %} frozen-day{% endif %}"{% if day_stat.is_frozen %} title="Frozen day: does not affect your streak"{% elif not day_stat.is_scheduled %} title="Rest day (not on this habit's schedule)"{% endif %}>
                                                 {% set cell_val = day_stat.value if day_stat.is_completed else 0 %}
                                                 
                                                 {% if day_stat.is_future %}
@@ -3171,6 +3172,38 @@ html[data-theme="light"] body {
                     <label for="form-habit-target">Daily Target (Hours)</label>
                     <input type="number" id="form-habit-target" value="8" min="1" max="24">
                 </div>
+                <div class="form-group">
+                    <label for="form-habit-schedule">Schedule</label>
+                    <select id="form-habit-schedule" onchange="onScheduleTypeChange()">
+                        <option value="daily">Every day</option>
+                        <option value="weekdays">Specific weekdays</option>
+                        <option value="weekly_count">A number of times per week</option>
+                    </select>
+                </div>
+                <div class="form-group" id="schedule-days-wrap" style="display:none;">
+                    <label>Days</label>
+                    <div class="schedule-day-picker" role="group" aria-label="Scheduled weekdays">
+                        <label><input type="checkbox" class="sched-day" value="0"> Mon</label>
+                        <label><input type="checkbox" class="sched-day" value="1"> Tue</label>
+                        <label><input type="checkbox" class="sched-day" value="2"> Wed</label>
+                        <label><input type="checkbox" class="sched-day" value="3"> Thu</label>
+                        <label><input type="checkbox" class="sched-day" value="4"> Fri</label>
+                        <label><input type="checkbox" class="sched-day" value="5"> Sat</label>
+                        <label><input type="checkbox" class="sched-day" value="6"> Sun</label>
+                    </div>
+                </div>
+                <div class="form-group" id="schedule-count-wrap" style="display:none;">
+                    <label for="form-habit-weekly-target">Times per week</label>
+                    <input type="number" id="form-habit-weekly-target" value="3" min="1" max="7">
+                </div>
+                <div class="form-group" id="freeze-wrap" style="display:none;">
+                    <label>Streak freeze</label>
+                    <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-freeze-today" onclick="freezeToday()">❄️ Freeze today</button>
+                        <span id="freeze-info" style="font-size:0.75rem;color:#94a3b8;"></span>
+                    </div>
+                    <p style="font-size:0.7rem;color:#94a3b8;margin:0.3rem 0 0;">A frozen day is skipped: it won't break your streak. Limited to 2 per habit per month.</p>
+                </div>
                 <div class="modal-actions">
                     <button type="button" class="btn btn-secondary" onclick="closeHabitModal()">Cancel</button>
                     <button type="submit" class="btn btn-primary" id="btn-save-habit">Save Track</button>
@@ -3250,6 +3283,7 @@ html[data-theme="light"] body {
         const TODAY_ISO = "{{ today_str }}";
     </script>
     <script>
+        window.HABIT_CACHE = { {% for row in grid.habit_rows %}"{{ row.habit.id }}": {{ row.habit.to_dict() | tojson }}{% if not loop.last %},{% endif %}{% endfor %} };
         window.USER_TZ = {{ (current_user.timezone if current_user else none) | tojson }};
         window.USER_IS_DEMO = {{ (current_user.email == 'demo@habitcrm.com') | tojson if current_user else 'true' }};
     </script>

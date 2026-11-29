@@ -4,7 +4,8 @@ import calendar
 from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_, desc
-from models import Habit, HabitLog, User, Note, utc_now
+from models import Habit, HabitLog, User, Note, StreakFreeze, utc_now
+import schedule as schedule_module
 
 def get_week_range(target_date: Optional[date] = None) -> Tuple[date, date]:
     """Returns the Monday and Sunday for the week of the given date."""
@@ -96,16 +97,22 @@ def calculate_streak_from_dates(completed_dates: set) -> dict:
     }
 
 def calculate_habit_streak(habit_id: int, db: Session, user_id: Optional[int] = None) -> dict:
-    """Calculates current streak and longest streak for a single habit."""
+    """Calculates current/longest streak for a single habit, honouring its schedule and streak freezes."""
     log_query = db.query(HabitLog.date).filter(
         HabitLog.habit_id == habit_id,
         HabitLog.completed == True
     )
     if user_id is not None:
         log_query = log_query.filter(HabitLog.user_id == user_id)
-    logs = log_query.all()
-    completed_dates = {log[0] for log in logs}
-    return calculate_streak_from_dates(completed_dates)
+    completed_dates = {log[0] for log in log_query.all()}
+
+    habit = db.query(Habit).filter(Habit.id == habit_id).first()
+    frozen = {r[0] for r in db.query(StreakFreeze.date).filter(StreakFreeze.habit_id == habit_id).all()}
+    if habit is None:
+        return calculate_streak_from_dates(completed_dates)
+    return schedule_module.calculate_streaks(
+        completed_dates, timeutil.today(), habit.schedule_type, habit.schedule_days, habit.weekly_target, frozen
+    )
 
 def generate_sparkline_svg(daily_values: List[float], max_val: float = 8.0) -> str:
     """Generates a smooth, attractive SVG bezier wave path from 7 daily values."""
@@ -150,15 +157,6 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
     sunday = week_info["sunday"]
     today = timeutil.today()
 
-    # Determine user tracking start date
-    tracking_start_date = date(2026, 1, 1)
-    if user_id is not None:
-        user_rec = db.query(User).filter(User.id == user_id).first()
-        if user_rec and user_rec.tracking_start_date:
-            tracking_start_date = user_rec.tracking_start_date
-        elif user_rec and user_rec.created_at:
-            tracking_start_date = user_rec.created_at.date()
-
     habit_query = db.query(Habit).filter(Habit.is_active == True)
     if user_id is not None:
         habit_query = habit_query.filter(Habit.user_id == user_id)
@@ -180,9 +178,13 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
         completed_dates_by_habit = {h_id: set() for h_id in habit_ids}
         for h_id, log_date in all_completed_logs:
             completed_dates_by_habit[h_id].add(log_date)
+        frozen_by_habit = {h_id: set() for h_id in habit_ids}
+        for h_id, f_date in db.query(StreakFreeze.habit_id, StreakFreeze.date).filter(StreakFreeze.habit_id.in_(habit_ids)).all():
+            frozen_by_habit[h_id].add(f_date)
     else:
         logs = []
         completed_dates_by_habit = {}
+        frozen_by_habit = {}
 
     log_map = {(log.habit_id, log.date.isoformat()): log for log in logs}
 
@@ -194,8 +196,17 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
     total_week_hours = 0.0
 
     for habit in habits:
-        streak_info = calculate_streak_from_dates(completed_dates_by_habit.get(habit.id, set()))
+        frozen_dates = frozen_by_habit.get(habit.id, set())
+        streak_info = schedule_module.calculate_streaks(
+            completed_dates_by_habit.get(habit.id, set()), today,
+            habit.schedule_type, habit.schedule_days, habit.weekly_target, frozen_dates
+        )
+        is_weekly_count = habit.schedule_type == schedule_module.SCHEDULE_WEEKLY_COUNT
         days_status = []
+        habit_eligible = 0
+        habit_done_eligible = 0
+        elapsed_days = 0
+        frozen_in_week = 0
         habit_week_completed = 0
         habit_week_hours = 0.0
         habit_daily_hours = []
@@ -207,16 +218,24 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
             is_pre = False
             is_future = d_date > today
 
+            is_scheduled = schedule_module.is_scheduled(habit.schedule_type, habit.schedule_days, d_date)
+            is_frozen = d_date in frozen_dates
+            if is_frozen:
+                frozen_in_week += 1
+            if not is_future:
+                elapsed_days += 1
+
             log_item = log_map.get((habit.id, d_str))
             is_done = log_item.completed if log_item else False
             val = log_item.value if (log_item and log_item.value is not None) else (1 if is_done else 0)
             note_content = log_item.notes if log_item else None
 
-            # Count eligible dates
-            if not is_pre and not is_future:
-                total_eligible_checks += 1
+            # Count eligible dates: scheduled, non-frozen days (a completed rest day counts as a bonus).
+            # weekly_count habits are scored once per week after this loop.
+            if not is_pre and not is_future and not is_weekly_count and ((is_scheduled and not is_frozen) or is_done):
+                habit_eligible += 1
                 if is_done:
-                    total_completed_checks += 1
+                    habit_done_eligible += 1
 
             if is_done:
                 habit_week_completed += 1
@@ -237,10 +256,21 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
                 "is_today": day["is_today"],
                 "is_future": is_future,
                 "is_pre_activation": is_pre,
+                "is_scheduled": is_scheduled,
+                "is_frozen": is_frozen,
                 "has_arrow": (d_idx in [3, 4] and int(val) >= 6)
             })
 
-        completion_pct = round((habit_week_completed / 7) * 100) if 7 > 0 else 0
+        target_this_week = schedule_module.week_target(
+            habit.schedule_type, habit.schedule_days, habit.weekly_target, frozen_in_week
+        )
+        if is_weekly_count:
+            import math
+            habit_eligible = math.ceil(target_this_week * elapsed_days / 7) if elapsed_days else 0
+            habit_done_eligible = min(habit_week_completed, habit_eligible)
+        total_eligible_checks += habit_eligible
+        total_completed_checks += habit_done_eligible
+        completion_pct = min(100, round((habit_week_completed / target_this_week) * 100)) if target_this_week > 0 else 0
         
         # Subtopic tags
         subtopics_list = habit.get_subtopics_list()
@@ -249,7 +279,9 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
             "habit": habit,
             "days": days_status,
             "week_completed": habit_week_completed,
-            "week_target": 7,
+            "week_target": target_this_week,
+            "schedule_label": schedule_module.describe(habit.schedule_type, habit.schedule_days, habit.weekly_target),
+            "streak_unit": streak_info.get("streak_unit", "day"),
             "week_hours": round(habit_week_hours, 1),
             "daily_hours": habit_daily_hours,
             "completion_pct": completion_pct,
