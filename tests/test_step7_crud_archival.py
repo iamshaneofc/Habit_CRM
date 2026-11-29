@@ -1,6 +1,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import timeutil
 from datetime import date
 from fastapi.testclient import TestClient
 import database
@@ -59,7 +60,7 @@ def test_habit_crud_and_archival():
         print("[OK] Habit edited successfully.")
 
         # 5. Log a completion for today
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
         toggle_res = client.post("/api/habits/toggle", json={
             "habit_id": habit_id,
             "date": today_str
@@ -80,7 +81,7 @@ def test_habit_crud_and_archival():
         db = database.SessionLocal()
         preserved_log = db.query(HabitLog).filter(
             HabitLog.habit_id == habit_id,
-            HabitLog.date == date.today()
+            HabitLog.date == timeutil.today()
         ).first()
         assert preserved_log is not None, "Log was accidentally deleted on archive!"
         assert preserved_log.completed is True

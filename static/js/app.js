@@ -1458,6 +1458,11 @@ async function openSettingsModal() {
                 if (targetVal) targetVal.textContent = (s.daily_hour_target || 8) + " hrs";
                 const themeSelect = document.getElementById("settings-theme-select");
                 if (themeSelect) themeSelect.value = s.theme_preference || "dark";
+                const tzInput = document.getElementById("settings-timezone");
+                if (tzInput) {
+                    tzInput.value = s.timezone || "UTC";
+                    populateTimezoneList();
+                }
                 const notifToggle = document.getElementById("settings-notifications-toggle");
                 if (notifToggle) notifToggle.checked = s.notifications_enabled !== false;
             }
@@ -1485,6 +1490,9 @@ async function saveUserSettings() {
         theme_preference: document.getElementById("settings-theme-select")?.value || "dark",
         notifications_enabled: document.getElementById("settings-notifications-toggle")?.checked ?? true
     };
+    const tzValue = document.getElementById("settings-timezone")?.value.trim();
+    const tzChanged = tzValue && tzValue !== window.USER_TZ;
+    if (tzValue) payload.timezone = tzValue;
 
     try {
         const res = await fetch("/api/settings", {
@@ -1500,8 +1508,13 @@ async function saveUserSettings() {
                 setTheme(payload.theme_preference);
             }
             closeSettingsModal();
+            if (tzChanged) {
+                window.USER_TZ = tzValue;
+                window.location.reload();  // dates/weeks are computed server-side in the user's timezone
+            }
         } else {
-            showToast("Error saving settings: " + (data.detail || "Please retry"));
+            const detail = Array.isArray(data.detail) ? (data.detail[0]?.msg || "Invalid input") : data.detail;
+            showToast("Error saving settings: " + (detail || "Please retry"));
         }
     } catch (err) {
         showToast("Network error saving settings");
@@ -1653,3 +1666,35 @@ document.addEventListener("click", function(event) {
         document.querySelectorAll(".domain-dropdown-menu").forEach(m => m.style.display = "none");
     }
 });
+
+// ---- Timezone helpers -------------------------------------------------------
+function populateTimezoneList() {
+    const list = document.getElementById("settings-timezone-list");
+    if (!list || list.childElementCount) return;
+    if (typeof Intl.supportedValuesOf !== "function") return;
+    try {
+        Intl.supportedValuesOf("timeZone").forEach(tz => {
+            const opt = document.createElement("option");
+            opt.value = tz;
+            list.appendChild(opt);
+        });
+    } catch (e) { /* older browsers: free-text entry still works */ }
+}
+
+// Existing accounts default to UTC. Once per browser, adopt the browser's timezone so
+// "today" and weekly boundaries match the user's real day (never for the shared demo account).
+(async function autoDetectTimezone() {
+    try {
+        if (window.USER_IS_DEMO || !window.USER_TZ || window.USER_TZ !== "UTC") return;
+        if (localStorage.getItem("tzAutoDetected")) return;
+        const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        localStorage.setItem("tzAutoDetected", "1");
+        if (!detected || detected === "UTC") return;
+        const res = await fetch("/api/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ timezone: detected })
+        });
+        if (res.ok) window.location.reload();
+    } catch (e) { /* non-fatal */ }
+})();

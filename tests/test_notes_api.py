@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 import database
 from main import app
@@ -14,7 +15,7 @@ def test_notes_crud_and_filtering():
     client = TestClient(app)
 
     # 1. Create a note for today
-    today_str = date.today().isoformat()
+    today_str = timeutil.today().isoformat()
     res = client.post("/api/notes", json={
         "title": "Mastering Dynamic Programming",
         "content": "Solved 3 2D-DP problems on LeetCode: Edit Distance, Maximal Square.",
@@ -32,7 +33,7 @@ def test_notes_crud_and_filtering():
     assert data["note"]["is_pinned"] is True
 
     # 2. Create another note for yesterday
-    yesterday_str = (date.today() - timedelta(days=1)).isoformat()
+    yesterday_str = (timeutil.today() - timedelta(days=1)).isoformat()
     res2 = client.post("/api/notes", json={
         "title": "Docker Multi-stage Builds",
         "content": "Optimized production image size from 1.2GB down to 180MB.",
@@ -84,7 +85,7 @@ def test_notes_crud_and_filtering():
     assert res_pin.json()["is_pinned"] is False
 
     # 9. Calendar summary
-    res_cal = client.get(f"/api/notes/calendar-summary?year={date.today().year}&month={date.today().month}")
+    res_cal = client.get(f"/api/notes/calendar-summary?year={timeutil.today().year}&month={timeutil.today().month}")
     assert res_cal.status_code == 200
     cal_data = res_cal.json()
     assert today_str in cal_data["notes_by_date"]
@@ -99,3 +100,4 @@ def test_notes_crud_and_filtering():
     # Verify deleted
     res_check = client.get(f"/api/notes/{note_id}")
     assert res_check.status_code == 404
+

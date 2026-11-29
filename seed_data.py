@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+import timeutil
+from datetime import timedelta
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine, Base
 from models import Habit, HabitLog
@@ -139,7 +140,7 @@ def seed_default_habits(db: Session, force: bool = False, seed_sample_logs: bool
 
     # Seed sample checkmarks for current week to showcase visual charts immediately
     if seed_sample_logs:
-        today = date.today()
+        today = timeutil.today()
         # Find current Monday
         monday = today - timedelta(days=today.weekday())
         
@@ -213,7 +214,7 @@ def ensure_demo_user_seeded(db: Session, force_refresh_logs: bool = False):
         seed_default_habits(db, force=True, seed_sample_logs=False, user_id=demo_user.id)
         habits = db.query(Habit).filter(Habit.user_id == demo_user.id).order_by(Habit.display_order).all()
 
-    today = date.today()
+    today = timeutil.today()
     monday = today - timedelta(days=today.weekday())
 
     # Check existing logs count for current week

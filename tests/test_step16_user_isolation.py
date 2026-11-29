@@ -9,6 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 from datetime import date
 from fastapi.testclient import TestClient
@@ -66,7 +67,7 @@ def test_cross_user_isolation():
             # 3. User B tries to toggle Alice's habit
             res = client.post("/api/habits/toggle", json={
                 "habit_id": habit_a_id,
-                "date": date.today().isoformat()
+                "date": timeutil.today().isoformat()
             })
             assert res.status_code == 404, f"Expected 404 for cross-user toggle, got {res.status_code}"
 
@@ -87,7 +88,7 @@ def test_cross_user_isolation():
             # 7. User B tries to attach a note to Alice's habit
             res = client.post("/api/habits/notes", json={
                 "habit_id": habit_a_id,
-                "date": date.today().isoformat(),
+                "date": timeutil.today().isoformat(),
                 "notes": "Malicious note"
             })
             assert res.status_code == 404, f"Expected 404 for cross-user note, got {res.status_code}"

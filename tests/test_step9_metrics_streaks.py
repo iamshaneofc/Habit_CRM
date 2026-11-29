@@ -1,6 +1,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import timeutil
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
 import database
@@ -29,7 +30,7 @@ def test_streak_calculations():
     db.commit()
     db.refresh(habit)
 
-    today = date.today()
+    today = timeutil.today()
     yest = today - timedelta(days=1)
     d2 = today - timedelta(days=2)
     d3 = today - timedelta(days=3)

@@ -3055,6 +3055,11 @@ html[data-theme="light"] body {
                             <span class="settings-lbl">Display Name</span>
                             <input type="text" id="settings-display-name" class="settings-input" value="{{ current_user.full_name if current_user else 'Demo User' }}" placeholder="Your Name">
                         </div>
+                        <div>
+                            <label class="settings-lbl" for="settings-timezone">Timezone</label>
+                            <input type="text" id="settings-timezone" class="settings-input" list="settings-timezone-list" placeholder="e.g. Asia/Kolkata" autocomplete="off">
+                            <datalist id="settings-timezone-list"></datalist>
+                        </div>
                     </div>
                 </div>
 
@@ -3209,6 +3214,10 @@ html[data-theme="light"] body {
         const INITIAL_CATEGORY_DATA = {{ monthly_stats.category_distribution | tojson }};
         const IS_CURRENT_WEEK = {{ 'true' if grid.week_info.is_current_week else 'false' }};
         const TODAY_ISO = "{{ today_str }}";
+    </script>
+    <script>
+        window.USER_TZ = {{ (current_user.timezone if current_user else none) | tojson }};
+        window.USER_IS_DEMO = {{ (current_user.email == 'demo@habitcrm.com') | tojson if current_user else 'true' }};
     </script>
     <script src="/static/js/app.js"></script>
 </body>

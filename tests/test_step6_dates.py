@@ -1,6 +1,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import timeutil
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
 import database
@@ -68,7 +69,7 @@ def test_api_date_navigation_and_future_rejection():
         db.close()
 
         # Try to toggle habit for a FUTURE date -> must fail with 400
-        future_date = (date.today() + timedelta(days=2)).isoformat()
+        future_date = (timeutil.today() + timedelta(days=2)).isoformat()
         future_resp = client.post("/api/habits/toggle", json={
             "habit_id": habit_id,
             "date": future_date
@@ -78,7 +79,7 @@ def test_api_date_navigation_and_future_rejection():
         print("[OK] API correctly blocked future-date habit completion with 400 Bad Request.")
 
         # Try to toggle habit for TODAY -> must succeed
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
         today_resp = client.post("/api/habits/toggle", json={
             "habit_id": habit_id,
             "date": today_str

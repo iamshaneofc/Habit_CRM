@@ -11,6 +11,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 from datetime import date, timedelta
 from sqlalchemy import event
@@ -56,7 +57,7 @@ def test_query_count_elimination_of_n_plus_one():
         event.listen(database.engine, "before_cursor_execute", count_queries)
         try:
             start_time = time.time()
-            grid = services.get_weekly_grid(db, date.today(), user_id=user_id)
+            grid = services.get_weekly_grid(db, timeutil.today(), user_id=user_id)
             duration_ms = (time.time() - start_time) * 1000
             
             # Should be exactly 3 queries: (1) fetch habits, (2) fetch weekly logs, (3) fetch completed streak logs
@@ -70,7 +71,7 @@ def test_query_count_elimination_of_n_plus_one():
 
 def test_streak_calculation_speed():
     # Generate 150 consecutive completed days
-    today = date.today()
+    today = timeutil.today()
     completed_dates = {today - timedelta(days=i) for i in range(150)}
     
     start = time.time()

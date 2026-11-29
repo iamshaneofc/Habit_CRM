@@ -12,9 +12,9 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 import logging
-import time
 
 import database
+import timeutil
 from config import config
 from database import get_db
 from models import User, RateLimitEvent
@@ -72,7 +72,7 @@ def extract_token(request: Request, auth_header: Optional[HTTPAuthorizationCrede
         return cookie_token
     return None
 
-def get_current_user_optional(
+async def get_current_user_optional(
     request: Request,
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db)
@@ -103,15 +103,18 @@ def get_current_user_optional(
         return None
     if token_version != int(user.token_version or 0):
         return None
+    # Bind the user's timezone so every "today" computed during this request is theirs.
+    # (This dependency is async so the ContextVar is set in the request's own context.)
+    timeutil.set_request_timezone(user.timezone)
     return user
 
-def get_current_user(
+async def get_current_user(
     request: Request,
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db)
 ) -> User:
     """FastAPI dependency: Enforces that the request has a valid authenticated user."""
-    user = get_current_user_optional(request, auth_header, db)
+    user = await get_current_user_optional(request, auth_header, db)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

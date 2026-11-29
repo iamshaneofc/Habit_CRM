@@ -1,6 +1,8 @@
 """Authentication API: register, login, logout, sessions, demo account."""
 from datetime import timedelta
 
+import timeutil
+
 from fastapi import BackgroundTasks, Depends, Request, HTTPException, APIRouter
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
@@ -53,6 +55,7 @@ async def register_api(request: Request, payload: RegisterRequest, background: B
         email=clean_email,
         hashed_password=auth.hash_password(payload.password),
         full_name=payload.full_name.strip() if payload.full_name else None,
+        timezone=timeutil.normalize_timezone(payload.timezone),
         is_active=True
     )
     db.add(user)

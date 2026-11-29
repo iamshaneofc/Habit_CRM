@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 import database
 from main import app
@@ -100,7 +101,7 @@ def test_full_v2_features_e2e():
     assert r_clear.json()["success"] is True
 
     # 8. Test Notes CRUD, Tagging, Pinning & Date Filtering
-    today_str = date.today().isoformat()
+    today_str = timeutil.today().isoformat()
     r_create_note = client.post("/api/notes", json={
         "title": "E2E Architecture Note",
         "content": "Fully verified all 10 deployment steps end to end.",

@@ -12,6 +12,7 @@ import sys
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 from fastapi.testclient import TestClient
 import database
@@ -97,7 +98,7 @@ def test_focus_os_complete_workflow():
         assert user_info["display_name"] == "Alex Focus"
         assert user_info["profession"] == "AI / ML Engineer"
         assert user_info["onboarding_completed"] is True
-        assert user_info["tracking_start_date"] == date.today().isoformat()
+        assert user_info["tracking_start_date"] == timeutil.today().isoformat()
 
         habits_res = client.get("/api/habits", cookies=cookies)
         assert habits_res.status_code == 200
@@ -144,7 +145,7 @@ def test_focus_os_complete_workflow():
 
         # 8. Test Toggle with Hours Cycling
         dsa_habit = user_habits[0]
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
         tog_res = client.post("/api/habits/toggle", json={
             "habit_id": dsa_habit["id"],
             "date": today_str,
@@ -156,7 +157,7 @@ def test_focus_os_complete_workflow():
         print("[OK] Test 7: Multi-hour chip toggle successfully logged 4h.")
 
         # 9. Test Future Date Rejection
-        future_str = (date.today() + timedelta(days=2)).isoformat()
+        future_str = (timeutil.today() + timedelta(days=2)).isoformat()
         fut_res = client.post("/api/habits/toggle", json={
             "habit_id": dsa_habit["id"],
             "date": future_str,

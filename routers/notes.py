@@ -1,5 +1,6 @@
 """Notes & daily focus API."""
-from datetime import date, datetime
+import timeutil
+from datetime import datetime
 from typing import Optional
 
 from fastapi import Depends, HTTPException, APIRouter
@@ -89,7 +90,7 @@ async def create_note_api(
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
     else:
-        target_date = date.today()
+        target_date = timeutil.today()
 
     note = services.create_note(
         db,
@@ -112,7 +113,7 @@ async def get_notes_calendar_summary_api(
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
-    today = date.today()
+    today = timeutil.today()
     y = year or today.year
     m = month or today.month
     summary = services.get_notes_summary_by_date(db, user_id=user_id, year=y, month=m)

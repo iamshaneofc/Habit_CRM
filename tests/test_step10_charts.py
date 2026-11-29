@@ -1,6 +1,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import timeutil
 from datetime import date
 from fastapi.testclient import TestClient
 import database
@@ -49,11 +50,11 @@ def test_charts_api():
         user = db.query(User).filter(User.email == user_email).first()
         habit = db.query(Habit).filter(Habit.user_id == user.id).first()
         habit_id = habit.id
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
         db.close()
 
         # Capture count before
-        today_idx = date.today().weekday()
+        today_idx = timeutil.today().weekday()
         count_before = week_data["completed"][today_idx]
 
         # Toggle habit

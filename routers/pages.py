@@ -1,4 +1,5 @@
 """HTML pages (dashboard, monthly, notes, login, register, onboarding)."""
+import timeutil
 from datetime import date, datetime
 from typing import Optional
 
@@ -76,7 +77,7 @@ async def monthly_page(
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
 
-    today = date.today()
+    today = timeutil.today()
     y = year or today.year
     m = month or today.month
 
@@ -124,7 +125,7 @@ async def notes_page(
 ):
     """Dedicated Focus Notes & Reflection Page with date filtering and task domain tagging."""
     user_id = current_user.id if current_user else None
-    today = datetime.now().date()
+    today = timeutil.today()
 
     parsed_date = None
     if date:
@@ -172,7 +173,7 @@ async def dashboard_page(
     if not current_user:
         return RedirectResponse(url="/login", status_code=303)
 
-    today = date.today()
+    today = timeutil.today()
     target_dt = today
 
     if week_date:

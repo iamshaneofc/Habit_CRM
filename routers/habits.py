@@ -1,4 +1,5 @@
 """Habit CRUD, completion toggling, archival and chart data endpoints."""
+import timeutil
 from datetime import date
 from typing import Optional
 
@@ -36,7 +37,7 @@ async def toggle_habit_day(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
 
-    today = date.today()
+    today = timeutil.today()
     if log_date > today:
         raise HTTPException(status_code=400, detail="Future dates cannot be marked complete.")
 
@@ -134,7 +135,7 @@ async def save_habit_log_notes(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
 
-    if log_date > date.today():
+    if log_date > timeutil.today():
         raise HTTPException(status_code=400, detail="Cannot attach notes to future dates.")
 
     habit = db.query(Habit).filter(Habit.id == payload.habit_id, Habit.user_id == current_user.id).first()
@@ -204,7 +205,7 @@ async def create_habit(
         color=payload.color or "#10b981",
         daily_target=payload.daily_target or 1,
         display_order=payload.display_order or 0,
-        activation_date=date.today(),
+        activation_date=timeutil.today(),
         is_active=True
     )
     db.add(habit)
@@ -326,7 +327,7 @@ async def get_weekly_chart_data(
     db: Session = Depends(get_db)
 ):
     """Returns day-by-day Monday through Sunday completion data for Chart.js for the authenticated user."""
-    target_dt = date.fromisoformat(week_date) if week_date else date.today()
+    target_dt = date.fromisoformat(week_date) if week_date else timeutil.today()
     grid = services.get_weekly_grid(db, target_dt, user_id=current_user.id)
     return {
         "labels": [d["day_name"] for d in grid["daily_chart_data"]],
@@ -343,7 +344,7 @@ async def get_category_chart_data(
     db: Session = Depends(get_db)
 ):
     """Returns category breakdown and completion totals for Chart.js for the authenticated user."""
-    today = date.today()
+    today = timeutil.today()
     y = year or today.year
     m = month or today.month
     monthly_stats = services.get_monthly_summary(db, y, m, user_id=current_user.id)

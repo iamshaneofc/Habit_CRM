@@ -1,6 +1,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import timeutil
 from datetime import date, timedelta
 from fastapi.testclient import TestClient
 import database
@@ -30,13 +31,13 @@ def test_habit_logs_and_notes():
         habit_id = habit.id
         db.close()
 
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
 
         # Check initial state for today
         db = database.SessionLocal()
         existing_log = db.query(HabitLog).filter(
             HabitLog.habit_id == habit_id,
-            HabitLog.date == date.today()
+            HabitLog.date == timeutil.today()
         ).first()
         initial_completed = existing_log.completed if existing_log else False
         db.close()
@@ -71,7 +72,7 @@ def test_habit_logs_and_notes():
         db = database.SessionLocal()
         logs_count = db.query(HabitLog).filter(
             HabitLog.habit_id == habit_id,
-            HabitLog.date == date.today()
+            HabitLog.date == timeutil.today()
         ).count()
         assert logs_count == 1, f"Expected exactly 1 log record, found {logs_count}"
         db.close()
@@ -94,7 +95,7 @@ def test_habit_logs_and_notes():
         print("[OK] Reflection note verified in dashboard weekly grid HTML.")
 
         # 5. Future date note rejection
-        future_str = (date.today() + timedelta(days=3)).isoformat()
+        future_str = (timeutil.today() + timedelta(days=3)).isoformat()
         future_note_res = client.post("/api/habits/notes", json={
             "habit_id": habit_id,
             "date": future_str,
@@ -104,7 +105,7 @@ def test_habit_logs_and_notes():
         print("[OK] Future date note correctly rejected with 400.")
 
         # 6. Past week logging (clean up existing log to ensure idempotency)
-        past_date = date.today() - timedelta(days=8)
+        past_date = timeutil.today() - timedelta(days=8)
         past_str = past_date.isoformat()
         db = database.SessionLocal()
         db.query(HabitLog).filter(HabitLog.habit_id == habit_id, HabitLog.date == past_date).delete()

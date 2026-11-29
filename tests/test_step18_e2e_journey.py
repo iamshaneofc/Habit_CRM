@@ -27,6 +27,7 @@ import sys
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import timeutil
 
 from fastapi.testclient import TestClient
 import database
@@ -102,7 +103,7 @@ def run_e2e_user_journey():
         print("[OK] Point 4: Edited habit successfully (name and daily target updated).")
 
         # 5. Mark it complete for today
-        today_str = date.today().isoformat()
+        today_str = timeutil.today().isoformat()
         toggle_res1 = client.post("/api/habits/toggle", json={
             "habit_id": habit_id,
             "date": today_str
@@ -131,7 +132,7 @@ def run_e2e_user_journey():
         print("[OK] Point 7: Verified streak and metric updates in dashboard HTML.")
 
         # 8. Navigate to a previous week
-        prev_week = (date.today() - timedelta(days=7)).isoformat()
+        prev_week = (timeutil.today() - timedelta(days=7)).isoformat()
         prev_res = client.get(f"/?week_date={prev_week}", cookies=cookies_alice)
         assert prev_res.status_code == 200
         assert "Jump to Today" in prev_res.text
@@ -144,7 +145,7 @@ def run_e2e_user_journey():
         print("[OK] Point 9: Navigated across months and years (January 2025).")
 
         # 10. Confirm future dates cannot be completed
-        future_str = (date.today() + timedelta(days=3)).isoformat()
+        future_str = (timeutil.today() + timedelta(days=3)).isoformat()
         future_res = client.post("/api/habits/toggle", json={
             "habit_id": habit_id,
             "date": future_str

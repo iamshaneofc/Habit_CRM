@@ -20,6 +20,7 @@ class LoginRequest(BaseModel):
         return clean
 
 class RegisterRequest(BaseModel):
+    timezone: Optional[str] = Field(None, max_length=50)
     email: str
     password: str = Field(..., min_length=1, max_length=256)
     full_name: Optional[str] = None
@@ -105,6 +106,17 @@ class SettingsUpdateRequest(BaseModel):
     profession: Optional[str] = Field(None, max_length=100)
     bio: Optional[str] = Field(None, max_length=255)
     timezone: Optional[str] = Field(None, max_length=50)
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_timezone(cls, v):
+        if v is None:
+            return v
+        import timeutil
+        if not timeutil.is_valid_timezone(v.strip()):
+            raise ValueError("Unknown timezone. Use an IANA name such as 'Asia/Kolkata' or 'America/New_York'.")
+        return v.strip()
+
     daily_hour_target: Optional[Union[int, float]] = Field(None, ge=1, le=24)
     theme_preference: Optional[str] = Field(None, max_length=20)
     notifications_enabled: Optional[bool] = None

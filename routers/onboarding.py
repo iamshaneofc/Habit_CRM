@@ -1,5 +1,5 @@
 """Domain catalog, onboarding and analytics endpoints."""
-from datetime import date
+import timeutil
 from typing import Optional
 
 from fastapi import Depends, APIRouter
@@ -41,7 +41,7 @@ async def complete_onboarding_api(
     if payload.bio:
         current_user.bio = payload.bio.strip()
     current_user.onboarding_completed = True
-    current_user.tracking_start_date = date.today()
+    current_user.tracking_start_date = timeutil.today()
 
     # Clear prior default habits and logs for fresh personalized start
     db.query(HabitLog).filter(HabitLog.user_id == current_user.id).delete(synchronize_session=False)
@@ -60,7 +60,7 @@ async def complete_onboarding_api(
             color=domain_item.color or "#10b981",
             daily_target=1,
             display_order=idx,
-            activation_date=date.today(),
+            activation_date=timeutil.today(),
             is_active=True
         )
         db.add(h)
@@ -92,7 +92,7 @@ async def get_monthly_analytics_api(
     db: Session = Depends(get_db)
 ):
     """Returns comprehensive monthly analytics data for the authenticated user."""
-    today = date.today()
+    today = timeutil.today()
     y = year or today.year
     m = month or today.month
     return services.get_monthly_tracker_data(db, user_id=current_user.id, year=y, month=m)

@@ -1,6 +1,7 @@
-from datetime import date, datetime, timedelta
+import timeutil
+from datetime import date, timedelta
 import calendar
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_, desc
 from models import Habit, HabitLog, User, Note, utc_now
@@ -8,7 +9,7 @@ from models import Habit, HabitLog, User, Note, utc_now
 def get_week_range(target_date: Optional[date] = None) -> Tuple[date, date]:
     """Returns the Monday and Sunday for the week of the given date."""
     if target_date is None:
-        target_date = date.today()
+        target_date = timeutil.today()
     # Monday is weekday 0 in Python
     monday = target_date - timedelta(days=target_date.weekday())
     sunday = monday + timedelta(days=6)
@@ -18,7 +19,7 @@ def get_week_details(target_date: Optional[date] = None) -> dict:
     """
     Returns Monday through Sunday date details for the weekly view.
     """
-    today = date.today()
+    today = timeutil.today()
     if target_date is None:
         target_date = today
 
@@ -60,7 +61,7 @@ def calculate_streak_from_dates(completed_dates: set) -> dict:
     if not completed_dates:
         return {"current_streak": 0, "longest_streak": 0, "total_completed": 0}
 
-    today = date.today()
+    today = timeutil.today()
     yesterday = today - timedelta(days=1)
 
     # Current streak calculation
@@ -147,7 +148,7 @@ def get_weekly_grid(db: Session, target_date: Optional[date] = None, user_id: Op
     week_info = get_week_details(target_date)
     monday = week_info["monday"]
     sunday = week_info["sunday"]
-    today = date.today()
+    today = timeutil.today()
 
     # Determine user tracking start date
     tracking_start_date = date(2026, 1, 1)
@@ -398,7 +399,7 @@ def get_heatmap_data(db: Session, user_id: int, num_weeks: int = 52) -> dict:
     Computes GitHub-style contribution calendar heatmap data for the past 52 weeks (364 days).
     Maps intensity level 0-4 based on actual completed habits and logged hours.
     """
-    today = date.today()
+    today = timeutil.today()
     # End on current week Sunday
     sunday = today + timedelta(days=(6 - today.weekday()))
     # Start num_weeks ago Monday
@@ -500,7 +501,7 @@ def get_monthly_tracker_data(db: Session, user_id: int, year: int, month: int) -
     num_days = calendar.monthrange(year, month)[1]
     first_date = date(year, month, 1)
     last_date = date(year, month, num_days)
-    today = date.today()
+    today = timeutil.today()
 
     user_rec = db.query(User).filter(User.id == user_id).first()
     tracking_start_date = user_rec.tracking_start_date if user_rec and user_rec.tracking_start_date else (user_rec.created_at.date() if user_rec and user_rec.created_at else date(2026, 1, 1))
@@ -734,7 +735,7 @@ def create_note(
     is_pinned: bool = False
 ) -> Note:
     """Creates a new date-anchored note with optional habit/domain tagging."""
-    target_date = note_date or date.today()
+    target_date = note_date or timeutil.today()
 
     # If habit_id is provided, auto-populate tag or category if not specified
     if habit_id:
@@ -1096,7 +1097,7 @@ def export_user_data(db: Session, user_id: Optional[int]) -> dict:
 
 def get_user_notifications(db: Session, user_id: Optional[int]) -> dict:
     """Generates dynamic real-time notifications from active performance metrics."""
-    today = date.today()
+    today = timeutil.today()
     monday, sunday = get_week_range(today)
 
     # Calculate current weekly stats

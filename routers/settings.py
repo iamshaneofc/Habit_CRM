@@ -1,5 +1,5 @@
 """User settings, weekly goals, export and notifications API."""
-from datetime import date
+import timeutil
 from typing import Optional
 
 from fastapi import Depends, APIRouter
@@ -75,7 +75,7 @@ async def export_data_api(
     export_payload = services.export_user_data(db, user_id=user_id)
     return JSONResponse(
         content=export_payload,
-        headers={"Content-Disposition": f"attachment; filename=focus-os-export-{date.today().isoformat()}.json"}
+        headers={"Content-Disposition": f"attachment; filename=focus-os-export-{timeutil.today().isoformat()}.json"}
     )
 
 @router.get("/api/notifications")
