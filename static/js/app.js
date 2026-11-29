@@ -1469,6 +1469,17 @@ async function openSettingsModal() {
                 if (targetVal) targetVal.textContent = (s.daily_hour_target || 8) + " hrs";
                 const themeSelect = document.getElementById("settings-theme-select");
                 if (themeSelect) themeSelect.value = s.theme_preference || "dark";
+                const remToggle = document.getElementById("settings-reminders-toggle");
+                const remTime = document.getElementById("settings-reminder-time");
+                if (remToggle) {
+                    remToggle.checked = !!s.reminders_enabled;
+                    remToggle.disabled = !s.email_verified;
+                }
+                if (remTime) remTime.value = s.reminder_time || "20:00";
+                const remHint = document.getElementById("settings-reminder-hint");
+                if (remHint) remHint.textContent = s.email_verified
+                    ? "One email at your chosen time if habits are still open today."
+                    : "Confirm your email address first (check your inbox) to enable reminders.";
                 const tzInput = document.getElementById("settings-timezone");
                 if (tzInput) {
                     tzInput.value = s.timezone || "UTC";
@@ -1501,6 +1512,10 @@ async function saveUserSettings() {
         theme_preference: document.getElementById("settings-theme-select")?.value || "dark",
         notifications_enabled: document.getElementById("settings-notifications-toggle")?.checked ?? true
     };
+    const remToggleEl = document.getElementById("settings-reminders-toggle");
+    if (remToggleEl && !remToggleEl.disabled) payload.reminders_enabled = remToggleEl.checked;
+    const remTimeVal = document.getElementById("settings-reminder-time")?.value;
+    if (remTimeVal) payload.reminder_time = remTimeVal;
     const tzValue = document.getElementById("settings-timezone")?.value.trim();
     const tzChanged = tzValue && tzValue !== window.USER_TZ;
     if (tzValue) payload.timezone = tzValue;

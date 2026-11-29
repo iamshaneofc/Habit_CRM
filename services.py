@@ -1049,6 +1049,9 @@ def get_user_settings(db: Session, user_id: Optional[int]) -> dict:
         "daily_hour_target": getattr(user, "daily_hour_target", 8) or 8,
         "theme_preference": getattr(user, "theme_preference", "dark") or "dark",
         "notifications_enabled": bool(getattr(user, "notifications_enabled", True)),
+        "reminders_enabled": bool(getattr(user, "reminders_enabled", False)),
+        "reminder_time": getattr(user, "reminder_time", None) or "20:00",
+        "email_verified": bool(getattr(user, "email_verified", False)),
         "weekly_goals": goals,
         "tracking_start_date": user.tracking_start_date.isoformat() if user and user.tracking_start_date else None
     }
@@ -1063,7 +1066,9 @@ def update_user_settings(
     daily_hour_target: Optional[int] = None,
     theme_preference: Optional[str] = None,
     notifications_enabled: Optional[bool] = None,
-    weekly_goals: Optional[List[str]] = None
+    weekly_goals: Optional[List[str]] = None,
+    reminders_enabled: Optional[bool] = None,
+    reminder_time: Optional[str] = None
 ) -> dict:
     """Updates user preferences and profile settings."""
     user = None
@@ -1087,6 +1092,10 @@ def update_user_settings(
             user.theme_preference = "light" if theme_preference.lower() == "light" else "dark"
         if notifications_enabled is not None:
             user.notifications_enabled = bool(notifications_enabled)
+        if reminders_enabled is not None:
+            user.reminders_enabled = bool(reminders_enabled)
+        if reminder_time is not None:
+            user.reminder_time = reminder_time
         if weekly_goals is not None:
             import json
             cleaned = [str(g).strip() for g in weekly_goals if str(g).strip()][:5]

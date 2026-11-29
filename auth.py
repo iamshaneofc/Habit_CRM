@@ -55,6 +55,20 @@ def create_user_token(user: User, expires_delta: Optional[timedelta] = None) -> 
         expires_delta,
     )
 
+def create_purpose_token(user: User, purpose: str, days: int = 30) -> str:
+    """Signed, expiring token for one specific purpose (e.g. unsubscribe). Not usable as a session."""
+    return create_access_token({"sub": str(user.id), "purpose": purpose}, timedelta(days=days))
+
+def verify_purpose_token(token: str, purpose: str) -> Optional[int]:
+    """Returns the user id if `token` is a valid, unexpired token for `purpose`, else None."""
+    payload = decode_access_token(token or "")
+    if not payload or payload.get("purpose") != purpose:
+        return None
+    try:
+        return int(payload.get("sub"))
+    except (TypeError, ValueError):
+        return None
+
 def decode_access_token(token: str) -> Optional[dict]:
     """Decodes and validates a signed JWT token."""
     try:
@@ -83,8 +97,8 @@ async def get_current_user_optional(
         return None
 
     payload = decode_access_token(token)
-    if not payload or "sub" not in payload:
-        return None
+    if not payload or "sub" not in payload or "purpose" in payload:
+        return None  # purpose tokens (unsubscribe links, ...) are never valid sessions
 
     user_id = payload.get("sub")
     try:

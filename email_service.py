@@ -37,12 +37,12 @@ def get_base_url(request=None) -> str:
     return str(request.base_url).rstrip("/")
 
 
-def send_email(to: str, subject: str, text: str, html: str = None) -> bool:
+def send_email(to: str, subject: str, text: str, html: str = None, headers: dict = None) -> bool:
     """Sends one email. Never raises: failures are logged and reported via the return value."""
     backend = os.getenv("EMAIL_BACKEND", "console").lower()
     try:
         if backend == "memory":
-            OUTBOX.append({"to": to, "subject": subject, "text": text, "html": html})
+            OUTBOX.append({"to": to, "subject": subject, "text": text, "html": html, "headers": headers or {}})
             return True
 
         if backend == "smtp":
@@ -54,6 +54,8 @@ def send_email(to: str, subject: str, text: str, html: str = None) -> bool:
             msg["From"] = os.getenv("EMAIL_FROM", f"{APP_NAME} <no-reply@localhost>")
             msg["To"] = to
             msg["Subject"] = subject
+            for key, value in (headers or {}).items():
+                msg[key] = value
             msg.set_content(text)
             if html:
                 msg.add_alternative(html, subtype="html")

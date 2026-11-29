@@ -1,0 +1,27 @@
+name: Send habit reminders
+
+# Triggers the app's reminder job every 15 minutes. Requires two repository secrets:
+#   APP_URL      e.g. https://your-app.onrender.com   (no trailing slash)
+#   CRON_SECRET  same value as the CRON_SECRET environment variable of the deployed app
+# Without both secrets the job does nothing.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call reminder endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL / CRON_SECRET not configured - skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 -X POST \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            "$APP_URL/api/internal/send-reminders"

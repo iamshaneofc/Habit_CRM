@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unsubscribe — Habit CRM</title>
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261107_v5">
+    <link rel="stylesheet" href="/static/css/auth.css">
+</head>
+<body class="dark-theme">
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="auth-logo">🔕</div>
+                <h1 class="auth-title">Stop <span>reminders</span></h1>
+                <p class="auth-sub" id="status-text">Turn off daily habit reminder emails?</p>
+            </div>
+
+            <div id="auth-error-box" class="auth-error" role="alert"></div>
+            <div id="auth-success-box" class="auth-error" role="status" style="background:rgba(16,185,129,0.15);border-color:rgba(16,185,129,0.4);color:#6ee7b7;"></div>
+
+            <button type="button" class="btn btn-primary auth-btn" id="unsub-btn" onclick="confirmUnsubscribe()">Yes, unsubscribe me</button>
+
+            <div class="auth-footer">
+                You can turn reminders back on any time in <a href="/">Settings</a>.
+            </div>
+        </div>
+    </div>
+    <script>
+        const token = new URLSearchParams(window.location.search).get("token") || "";
+        if (token) window.history.replaceState({}, document.title, window.location.pathname);
+        async function confirmUnsubscribe() {
+            const err = document.getElementById("auth-error-box");
+            const ok = document.getElementById("auth-success-box");
+            const btn = document.getElementById("unsub-btn");
+            err.style.display = "none"; ok.style.display = "none";
+            if (!token) { err.textContent = "This unsubscribe link is missing its token."; err.style.display = "block"; return; }
+            btn.disabled = true;
+            try {
+                const res = await fetch("/api/reminders/unsubscribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ token })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || "Could not unsubscribe");
+                document.getElementById("status-text").textContent = "";
+                ok.textContent = data.message;
+                ok.style.display = "block";
+                btn.style.display = "none";
+            } catch (e) {
+                err.textContent = e.message;
+                err.style.display = "block";
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

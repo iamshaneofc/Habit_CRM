@@ -146,6 +146,18 @@ class SettingsUpdateRequest(BaseModel):
     daily_hour_target: Optional[Union[int, float]] = Field(None, ge=1, le=24)
     theme_preference: Optional[str] = Field(None, max_length=20)
     notifications_enabled: Optional[bool] = None
+    reminders_enabled: Optional[bool] = None
+    reminder_time: Optional[str] = Field(None, max_length=5)
+
+    @field_validator("reminder_time")
+    @classmethod
+    def validate_reminder_time(cls, v):
+        if v is None:
+            return v
+        import reminders
+        if not reminders.valid_time(v):
+            raise ValueError("Reminder time must be in 24-hour HH:MM format, e.g. 20:00.")
+        return v
 
 class WeeklyGoalsUpdateRequest(BaseModel):
     goals: Optional[List[Any]] = None

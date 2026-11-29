@@ -59,6 +59,11 @@ async def privacy_page(request: Request):
 async def terms_page(request: Request):
     return render_template(request, "terms.html", _legal_context())
 
+@router.get("/unsubscribe", response_class=HTMLResponse)
+async def unsubscribe_page(request: Request):
+    # State changes only on the POST made from this page, so mail scanners prefetching the link are harmless.
+    return render_template(request, "unsubscribe.html")
+
 @router.get("/logout")
 async def logout_redirect():
     response = RedirectResponse(url="/login", status_code=303)
