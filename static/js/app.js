@@ -962,16 +962,17 @@ async function toggleFocusCell(btn, event) {
     btn.className = `hour-chip ${newHours === 0 ? 'chip-zero' : 'chip-active chip-h-' + newHours}`;
 
     try {
-        const res = await fetch("/api/habits/toggle", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                habit_id: parseInt(habitId),
-                date: dateStr,
-                value: newHours
-            })
+        const result = await postCheckinWithOffline({
+            habit_id: parseInt(habitId),
+            date: dateStr,
+            value: newHours
         });
-        const data = await res.json();
+        if (result.queued) {
+            showToast("Saved offline - it will sync when you're back online");
+            return;
+        }
+        const res = result.res;
+        const data = result.data;
         if (!res.ok) throw new Error(data.detail || "Sync failed");
 
         btn.setAttribute("data-completed", data.completed ? "true" : "false");
@@ -1129,16 +1130,17 @@ async function selectHourValue(btn, newHours) {
     btn.className = `hour-chip ${newHours === 0 ? 'chip-zero' : 'chip-active chip-h-' + newHours}`;
 
     try {
-        const res = await fetch("/api/habits/toggle", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                habit_id: parseInt(habitId),
-                date: dateStr,
-                value: newHours
-            })
+        const result = await postCheckinWithOffline({
+            habit_id: parseInt(habitId),
+            date: dateStr,
+            value: newHours
         });
-        const data = await res.json();
+        if (result.queued) {
+            showToast("Saved offline - it will sync when you're back online");
+            return;
+        }
+        const res = result.res;
+        const data = result.data;
         if (!res.ok) throw new Error(data.detail || "Sync failed");
 
         btn.setAttribute("data-completed", data.completed ? "true" : "false");
@@ -1867,4 +1869,17 @@ async function freezeToday() {
     } catch (err) {
         showToast(err.message);
     }
+}
+
+// ---- Offline-aware check-ins (queue implemented in static/js/pwa.js) ------------
+async function postCheckinWithOffline(payload) {
+    if (window.HabitPWA && typeof window.HabitPWA.postCheckin === "function") {
+        return window.HabitPWA.postCheckin(payload);
+    }
+    const res = await fetch("/api/habits/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    return { queued: false, res: res, data: await res.json() };
 }

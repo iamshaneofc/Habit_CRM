@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline — Habit CRM</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261107_v5">
+    <link rel="stylesheet" href="/static/css/auth.css">
+</head>
+<body class="dark-theme">
+    <div class="auth-container">
+        <div class="auth-card" style="text-align:center;">
+            <div class="auth-header">
+                <div class="auth-logo">📡</div>
+                <h1 class="auth-title">You're <span>offline</span></h1>
+                <p class="auth-sub">This page isn't available without a connection. Habit check-ins you make on a page you've already opened are saved on your device and sync automatically when you're back online.</p>
+            </div>
+            <button type="button" class="btn btn-primary auth-btn" onclick="window.location.reload()">Try again</button>
+            <div class="auth-footer"><a href="/">Back to dashboard</a></div>
+        </div>
+    </div>
+    <script>
+        window.addEventListener("online", function () { window.location.href = "/"; });
+    </script>
+</body>
+</html>
