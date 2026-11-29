@@ -1,9 +1,9 @@
-# ⚡ Habit CRM — Personal Consistency Operating System (Phase 1)
+# ⚡ Habit CRM — Personal Consistency Operating System
 
 > **A secure, high-performance Habit Tracking System built with Python, FastAPI, SQLAlchemy ORM, Alembic migrations, Chart.js, and native AWS RDS (PostgreSQL/MySQL) readiness.**
 
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.14-blue)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%2B-red.svg)](https://www.sqlalchemy.org/)
 [![Alembic](https://img.shields.io/badge/Alembic-Migrations-8A2BE2.svg)](https://alembic.sqlalchemy.org/)
 [![AWS RDS Ready](https://img.shields.io/badge/AWS%20RDS-PostgreSQL%20%2F%20MySQL-orange?logo=amazon-aws)](https://aws.amazon.com/rds/)
@@ -11,21 +11,22 @@
 
 ---
 
-## 📌 Product Overview & Phase 1 Scope
+## 📌 Product Overview
 
-**Habit CRM** is the foundational consistency engine of a future personal Life OS. 
+**Habit CRM** is a private, fast habit tracker you can host yourself and open to the public. It works for one person or thousands of users, with strict per-user data isolation.
 
-### Phase 1 Objectives & Deliverables
-- **Reliable Weekly Tracking**: Dominant Monday–Sunday grid with one-click toggles, date boundaries, and future-date locking.
-- **Authentication & Security**: Multi-user support with bcrypt-hashed passwords, signed JWT tokens in secure HTTP-only cookies, IP-based rate limiting, and security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection`, `Referrer-Policy`).
-- **Strict Data Isolation**: Server-enforced user ownership on habits, completion logs, notes, and analytics.
-- **Habit Lifecycle & Archival**: Safe soft-deletion (`archive`) preserving historical logs and metrics, with instant restoration and explicit hard-deletion.
-- **Habit Reflection Notes**: Day-specific reflection notes with modal management and cell badge indicators.
-- **Analytics & Real-time Charts**: Current and longest streak calculation, 7-day daily completion trend bar/line chart, category distribution donut, and top performer star habit insight.
-- **Responsive Layout & Accessibility**: High-contrast glassmorphic dark theme, sticky habit headers on mobile horizontal scroll, 38px+ touch targets, keyboard focus outlines (`:focus-visible`), modal dialog accessibility, and reduced-motion support.
-- **Database Migrations & Reliability**: Version-controlled Alembic schema migrations and dev-mode fallback to local SQLite when remote databases are unreachable.
+### What it does
+- **Flexible tracking** — Monday–Sunday grid; schedules per habit (every day, specific weekdays, or *N times a week*); rest days never break a streak; **streak freezes** (2 per habit per month).
+- **Insights** — strongest/toughest day, strongest/weakest habit, weekly trend, streaks at risk; opt-in **Monday summary email**.
+- **Reminders** — one email per day at the user's chosen *local* time, only if something is still open; one-click unsubscribe.
+- **Installable & offline (PWA)** — add to home screen; check-ins made offline are queued and synced automatically.
+- **Accounts** — email + password (bcrypt), **password reset**, **email verification**, optional **Continue with Google**, account lockout, session revocation ("sign out everywhere").
+- **Your data is yours** — export everything as JSON or logs as CSV, import a backup, delete your account (password + typed confirmation). Privacy Policy and Terms pages included (*drafts — have them reviewed before launch*).
+- **Timezones** — "today" and week boundaries follow each user's own timezone.
+- **Onboarding** — 5 one-click starter packs plus a 44-domain catalog; friendly empty and error states; public landing page with SEO files (`robots.txt`, `sitemap.xml`).
+- **Production-minded** — pinned dependencies, GitHub Actions CI, `/health` probes, structured logs + request IDs, optional Sentry, gzip + immutable asset caching, composite DB indexes, Alembic migrations.
 
-*Note: Future Life OS modules (Tasks & Schedule, Knowledge & Journal, Skills, AI Assistant, Projects & Goals) are deliberately deferred to future development phases.*
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) to go live, [`docs/SECURITY.md`](docs/SECURITY.md) for the security model, and [`PHASE_2_STATUS.md`](PHASE_2_STATUS.md) for the change log of the production-readiness work.
 
 ---
 
@@ -37,11 +38,11 @@
 | **Database ORM** | [SQLAlchemy 2.0](https://www.sqlalchemy.org/) | Relational database mapping with connection pooling and batch queries |
 | **Schema Migrations** | [Alembic](https://alembic.sqlalchemy.org/) | Version-controlled database schema evolution with batch SQLite support |
 | **Data Validation** | [Pydantic v2](https://docs.pydantic.dev/) | Strict request schema, email format, and boundary validation |
-| **Authentication** | [PyJWT](https://pyjwt.readthedocs.io/) & [Bcrypt](https://pypi.org/project/bcrypt/) | Stateless signed JWTs, salt-hashed passwords, HTTP-only session cookies |
-| **Frontend Templates** | [Jinja2](https://palletsprojects.com/p/jinja/) | Server-rendered HTML with component partials and CSRF/session cookies |
+| **Authentication** | [PyJWT](https://pyjwt.readthedocs.io/), [Bcrypt](https://pypi.org/project/bcrypt/), Google OIDC | Signed revocable JWTs, salt-hashed passwords, HTTP-only cookies, optional Google sign-in |
+| **Frontend Templates** | [Jinja2](https://palletsprojects.com/p/jinja/) | Server-rendered HTML, content-hashed assets, service worker (PWA) |
 | **Data Visualizations** | [Chart.js 4.4](https://www.chartjs.org/) | Responsive interactive canvas charts for weekly trends and category donuts |
 | **Styling** | Custom Vanilla CSS | Tailored dark glassmorphic design system with zero external CSS frameworks |
-| **Databases Supported** | SQLite (Dev) / PostgreSQL / MySQL | Local development database with seamless AWS RDS cloud deployment |
+| **Databases Supported** | SQLite (Dev) / PostgreSQL (recommended for production) / MySQL | Local development database; managed Postgres (Render, RDS, Neon, Supabase) in production |
 
 ---
 
@@ -49,57 +50,36 @@
 
 ```
 Habit_CRM/
-├── alembic/                    # Database migration configuration & scripts
-│   ├── versions/               # Version-controlled migration revisions
-│   │   ├── f4e30b9e76d1_baseline_habits_and_logs.py
-│   │   ├── e0c9f3d4842b_add_users_table.py
-│   │   └── 5fb6a13d78f9_add_user_ownership.py
-│   └── env.py                  # Alembic environment and connection builder
-├── backups/                    # Local database backups and JSON baselines
-│   ├── habits_baseline.db
-│   └── baseline_backup.json
-├── static/                     # Frontend static assets
-│   ├── css/
-│   │   └── style.css           # Design tokens, glassmorphism, responsive breakpoints
-│   └── js/
-│       └── app.js              # Optimistic UI toggling, Chart.js updates, note modals
-├── templates/                  # Server-rendered Jinja2 templates
-│   ├── index.html              # Main dashboard (dominant tracker + right visual sidebar)
-│   ├── login.html              # Secure user sign-in page
-│   └── register.html           # New user registration page
-├── tests/                      # Automated test suite (13 test modules)
-│   ├── test_step6_dates.py
-│   ├── test_step7_crud_archival.py
-│   ├── test_step8_habit_logs.py
-│   ├── test_step9_metrics_streaks.py
-│   ├── test_step10_charts.py
-│   ├── test_step11_controls.py
-│   ├── test_step12_ui_layout.py
-│   ├── test_step13_visual_elements.py
-│   ├── test_step14_responsive_a11y.py
-│   ├── test_step15_security.py
-│   ├── test_step16_user_isolation.py
-│   ├── test_step16_migrations.py
-│   ├── test_step17_performance.py
-│   └── test_step18_e2e_journey.py
-├── auth.py                     # Password hashing, JWT token handling, rate limiting
-├── config.py                   # Environment configuration & sanitized display info
-├── database.py                 # Engine initialization, get_db session dependency
-├── main.py                     # App factory: middleware, exception handlers, router registration
-├── routers/                    # Endpoints by feature: pages, auth_api, habits, notes, settings, onboarding, health
-├── schemas.py                  # Pydantic request schemas
-├── web.py                      # Template engine & render helper
-├── observability.py            # JSON logging, request IDs, optional Sentry
-├── models.py                   # Relational ORM models (User, Habit, HabitLog)
-├── services.py                 # Monday-Sunday date logic, streak algorithms, metrics
-├── seed_data.py                # User-specific default 10 foundational habits seeder
-├── scripts/check_db_connection.py # Network, DNS, and database connectivity diagnostic tool
-├── run_all_tests.py            # Consolidated master automated test runner
-├── requirements.txt            # Python dependencies
-├── alembic.ini                 # Alembic configuration file
-├── .env.example                # Safe environment variable template (placeholders only)
-├── PHASE_1_STATUS.md           # Implementation checklist and commit tracker
-└── README.md                   # Comprehensive technical documentation
+├── main.py                 # App factory: middleware (CSRF origin check, security headers, gzip), error handlers, router registration
+├── routers/                # Endpoints by feature
+│   ├── pages.py            #   HTML pages (landing, dashboard, monthly, notes, onboarding, legal, auth pages)
+│   ├── auth_api.py         #   register/login/logout, password reset, email verification, sessions
+│   ├── oauth.py            #   Continue with Google (OIDC + PKCE)
+│   ├── habits.py           #   habits CRUD/archival, check-ins, streak freezes, chart data
+│   ├── notes.py  settings.py  onboarding.py  insights_api.py  reminders_api.py
+│   ├── account.py          #   account deletion
+│   ├── pwa.py  seo.py  health.py
+├── auth.py                 # Passwords, JWT sessions + revocation, lockout, DB-backed rate limiting
+├── auth_tokens.py          # One-time hashed tokens (reset / verify)
+├── google_auth.py          # Google OIDC flow + account linking rules
+├── email_service.py        # SMTP / console / memory email backends
+├── reminders.py            # Daily reminders + Monday summaries (scheduler-driven)
+├── insights.py             # Insights engine (pure, unit-tested)
+├── schedule.py             # Schedules, rest days, freezes, streak maths (pure, unit-tested)
+├── timeutil.py             # Per-user timezone ("today") helpers
+├── data_portability.py     # CSV export, JSON import (merge), account erasure
+├── services.py  models.py  schemas.py  catalog.py  seed_data.py  database.py  config.py  web.py  observability.py
+├── alembic/                # Migrations (idempotent catch-up migrations, single head)
+├── templates/  static/     # Jinja2 pages; css/js, PWA manifest + service worker + icons
+├── scripts/                # send_reminders.py, backup_db.py, check_db_connection.py, benchmark_pages.py, generate_icons.py
+├── tests/                  # 34 suites (+ Node tests for the offline queue and HTML escaping)
+├── docs/                   # DEPLOYMENT.md, SECURITY.md
+├── .github/workflows/      # ci.yml (tests + migration check), reminders.yml (scheduler trigger)
+├── run_all_tests.py        # Master test runner (isolated throw-away SQLite DB)
+├── requirements.txt        # Pinned runtime dependencies
+├── requirements-dev.txt    # Test-only dependencies
+├── render.yaml  Procfile  vercel.json
+└── .env.example            # Every setting, documented
 ```
 
 ---
@@ -196,50 +176,19 @@ python -m alembic downgrade -1
 
 ## 🧪 Running Automated Tests
 
-A comprehensive suite of **13 test modules** protects against domain, authorization, and UI regressions.
+**34 test suites** (plus Node-based tests for the offline queue and client-side HTML escaping) cover domain logic, authorization, security, migrations, PWA and delivery performance.
 
-### Run All Test Suites via Master Runner
 ```bash
-python run_all_tests.py
+pip install -r requirements.txt -r requirements-dev.txt
+python run_all_tests.py                 # everything (~100 s)
+python run_all_tests.py reminders pwa   # only suites whose file name contains these words
 ```
 
-Expected output:
-```
-======================================================================
-          HABIT CRM — PHASE 1 MASTER AUTOMATED TEST SUITE          
-======================================================================
-Executing 13 test suites...
-
---> Running: Step 6: Dates & Weekly Boundaries (tests/test_step6_dates.py)... [PASS]
---> Running: Step 7: Habit CRUD & Archival (tests/test_step7_crud_archival.py)... [PASS]
---> Running: Step 8: Habit Logs & Reflection Notes (tests/test_step8_habit_logs.py)... [PASS]
---> Running: Step 9: Metrics, Streaks & Analytics (tests/test_step9_metrics_streaks.py)... [PASS]
---> Running: Step 10: Dynamic Charts & Data Endpoints (tests/test_step10_charts.py)... [PASS]
---> Running: Step 11: Controls & Form Validation (tests/test_step11_controls.py)... [PASS]
---> Running: Step 12: Desktop Layout & Grid Structure (tests/test_step12_ui_layout.py)... [PASS]
---> Running: Step 13: Top Performer & Consistency Insights (tests/test_step13_visual_elements.py)... [PASS]
---> Running: Step 14: Responsive Breakpoints & Accessibility (tests/test_step14_responsive_a11y.py)... [PASS]
---> Running: Step 15: Security Hardening & Rate Limiting (tests/test_step15_security.py)... [PASS]
---> Running: Step 16: Cross-User Isolation & Auth Boundaries (tests/test_step16_user_isolation.py)... [PASS]
---> Running: Step 16: Alembic Migrations on Fresh DB (tests/test_step16_migrations.py)... [PASS]
---> Running: Step 17: Performance & Query Optimization (tests/test_step17_performance.py)... [PASS]
---> Running: Step 18: 20-Point End-to-End User Journey (tests/test_step18_e2e_journey.py)... [PASS]
-
-Total Suites: 13 | Passed: 13 | Failed: 0
-All 13 test suites passed successfully! Regression coverage confirmed.
-```
-
-### Run Specific Test Modules
-```bash
-# Test 20-point end-to-end user journey
-python tests/test_step18_e2e_journey.py
-
-# Test user isolation and cross-account authorization boundaries
-python tests/test_step16_user_isolation.py
-
-# Test database migrations on disposable database
-python tests/test_step16_migrations.py
-```
+- The runner forces every suite onto a **throw-away SQLite database** and disables rate limiting globally (suites that test the limiter re-enable it), so tests can never touch a real or remote database configured in `.env`.
+- Individual suites can be run directly, e.g. `python tests/test_step9_schedules.py` (they need the tables created by an earlier run, or run via the runner).
+- **Node** is required for two suites (`test_step11_pwa`, `test_step17_security_audit`); they skip that part with a notice if Node is missing. CI installs it.
+- **CI** (`.github/workflows/ci.yml`) runs the full runner and `alembic upgrade head` on every push and pull request.
+- Dependencies are **pinned**; to upgrade: bump the pins, run the suite on a clean virtualenv, run `pip-audit -r requirements.txt`, commit.
 
 ---
 
@@ -253,9 +202,10 @@ uvicorn main:app --reload --port 8000
 Open your browser at:
 👉 **`http://localhost:8000`**
 
-- Unauthenticated visitors are automatically directed to `/login`.
-- Click **"Sign Up"** (`/register`) to create your personal account.
-- New accounts are automatically seeded with the 10 foundational habits.
+- Signed-out visitors see the public landing page (`/`); private pages redirect to `/login`.
+- Click **"Get started"** (`/register`) to create an account, or **"Try the live demo"** for sample data.
+- New accounts start with a starter set that onboarding (`/onboarding`) lets you replace with a pack or your own domains.
+- In development, emails (reset links, verification, reminders) are **printed to the console** (`EMAIL_BACKEND=console`).
 
 ---
 
@@ -304,12 +254,12 @@ If AWS RDS is configured in `.env` but cannot be reached (e.g., DNS failure, off
 
 ## ⚠️ Known Limitations & Deployment Considerations
 
-1. **Production Deployment**:
-   - The application has completed end-to-end local testing. For production internet deployment, configure HTTPS termination (e.g. via Nginx reverse proxy, AWS ALB, or Cloudflare) with `ENV=production` to enforce `secure=True` session cookies.
-2. **Offline Remote RDS in Local Environment**:
-   - The remote RDS endpoint specified in the default environment is unreachable without active VPC routing; local development safely falls back to SQLite.
-3. **Session Cookies**:
-   - Session cookies utilize `SameSite=Lax` and `HttpOnly`. In production, ensure the client accesses the dashboard via HTTPS.
+1. **Email is required for real use** — configure SMTP (`EMAIL_BACKEND=smtp`) or users cannot receive password-reset, verification or reminder emails. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+2. **Reminders need a scheduler** — the app does not run background jobs itself. Use the supplied GitHub Actions workflow, a Render cron job, or any cron calling `scripts/send_reminders.py` / `POST /api/internal/send-reminders`.
+3. **Use PostgreSQL in production** — SQLite is for development/tests (no concurrent writers, no FK cascade enforcement). Set `APP_ENV=production` so unsafe config (missing `SECRET_KEY`, wildcard CORS) refuses to start.
+4. **Offline sync runs while the app is open** — queued check-ins replay when the page is open and online (no OS-level background sync yet).
+5. **Legal text is a template** — the Privacy Policy and Terms are sensible drafts, not legal advice.
+6. **Not included (by design)** — web-push/Telegram notifications and AI-generated summaries; insights are rule-based and run on your own data only.
 
 ---
 

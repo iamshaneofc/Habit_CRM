@@ -55,19 +55,28 @@ def test_no_secrets_tracked_in_git():
 def test_security_headers_and_status_endpoint():
     database.check_and_stabilize_db()
     with TestClient(app) as client:
-        res = client.get("/api/database/status")
+        res = client.get("/login")
         assert res.status_code == 200
-        
+
         # Security headers
         assert res.headers.get("X-Content-Type-Options") == "nosniff"
         assert res.headers.get("X-Frame-Options") == "DENY"
         assert res.headers.get("X-XSS-Protection") == "1; mode=block"
         assert res.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
-        
-        # No credentials exposed
-        body = res.json()
+
+        # The database status endpoint is no longer public ...
+        assert client.get("/api/database/status").status_code == 401
+
+        # ... and for signed-in users it never exposes credentials or the database host
+        reg = client.post("/api/auth/register", json={"email": "status_check@example.com", "password": "Password123!"})
+        if reg.status_code != 200:
+            reg = client.post("/api/auth/login", json={"email": "status_check@example.com", "password": "Password123!"})
+        status = client.get("/api/database/status", headers={"Authorization": f"Bearer {reg.json()['token']}"})
+        assert status.status_code == 200
+        body = status.json()
         assert "password" not in str(body).lower()
         assert "secret" not in str(body).lower()
+        assert "target" not in body["info"]
 
 def test_email_validation():
     with TestClient(app) as client:

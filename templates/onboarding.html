@@ -647,6 +647,11 @@
             updateCatalogCounter();
         }
 
+        function escapeHtml(str) {
+            return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
         function applyStarterPack(packId) {
             const pack = STARTER_PACKS.find(p => p.id === packId);
             if (!pack) return;
@@ -817,7 +822,7 @@
                         <div>
                             <strong style="font-size: 0.92rem; color: #f8fafc;">${domain.name}</strong>
                             <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem;">
-                                ${subs.map(s => `<span class="preset-chip" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; pointer-events: none;">${s}</span>`).join("")}
+                                ${subs.map(s => `<span class="preset-chip" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; pointer-events: none;">${escapeHtml(s)}</span>`).join("")}
                             </div>
                         </div>
                     </div>

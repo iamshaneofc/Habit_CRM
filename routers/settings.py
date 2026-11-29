@@ -125,5 +125,5 @@ async def get_notifications_api(
     return data
 
 @router.post("/api/notifications/clear")
-async def clear_notifications_api():
+async def clear_notifications_api(current_user: User = Depends(get_current_user)):
     return {"success": True, "message": "All notifications marked as read"}

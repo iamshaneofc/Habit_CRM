@@ -501,45 +501,17 @@ async function loadManageHabits() {
         if (activeHabits.length === 0) {
             html += '<p style="font-size: 0.8rem; color: #94a3b8;">No active tracks found.</p>';
         } else {
-            html += activeHabits.map(h => `
-                <div class="manage-habit-item" style="display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span style="font-size: 1.05rem;">${h.icon || '🎯'}</span>
-                        <div>
-                            <strong style="font-size: 0.85rem; color: #fff;">${h.name}</strong>
-                            <div style="font-size: 0.7rem; color: #94a3b8; display: flex; gap: 0.4rem; align-items: center; margin-top: 1px;">
-                                <span style="background: rgba(16,185,129,0.15); color: #10b981; padding: 1px 5px; border-radius: 4px;">${h.category}</span>
-                                <span>Target: ${h.daily_target || 8}h/wk</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div style="display: flex; gap: 0.35rem;">
-                        <button type="button" class="btn btn-sm btn-outline" onclick="openEditModal(${h.id}, '${h.name.replace(/'/g, "\\'")}', '${h.category.replace(/'/g, "\\'")}', '${(h.description || '').replace(/'/g, "\\'")}', '${h.icon || '🎯'}', '${h.color || '#10b981'}', ${h.daily_target || 8})" title="Edit Track">✏️ Edit</button>
-                        <button type="button" class="btn btn-sm btn-outline" onclick="archiveHabit(${h.id}, '${h.name.replace(/'/g, "\\'")}')" title="Archive track">📦 Archive</button>
-                    </div>
-                </div>
-            `).join("");
+            html += activeHabits.map(h => manageHabitItemHtml(h, false)).join("");
         }
 
         if (archivedHabits.length > 0) {
             html += '<div style="margin: 1.25rem 0 0.5rem;"><strong style="font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Archived Tracks (' + archivedHabits.length + ')</strong></div>';
-            html += archivedHabits.map(h => `
-                <div class="manage-habit-item" style="display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <span style="opacity: 0.6;">${h.icon || '🎯'}</span>
-                        <strong style="font-size: 0.85rem; color: #94a3b8;">${h.name}</strong>
-                    </div>
-                    <div style="display: flex; gap: 0.35rem;">
-                        <button type="button" class="btn btn-sm btn-outline" onclick="restoreHabit(${h.id}, '${h.name.replace(/'/g, "\\'")}')" title="Restore Track">↩️ Restore</button>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="deletePermanently(${h.id}, '${h.name.replace(/'/g, "\\'")}')" title="Permanently Delete">🗑️ Delete</button>
-                    </div>
-                </div>
-            `).join("");
+            html += archivedHabits.map(h => manageHabitItemHtml(h, true)).join("");
         }
 
         listEl.innerHTML = html;
     } catch (err) {
-        listEl.innerHTML = `<span style="font-size: 0.8rem; color: #ef4444;">Error: ${err.message}</span>`;
+        listEl.innerHTML = `<span style="font-size: 0.8rem; color: #ef4444;">Error: ${escapeHtml(err.message)}</span>`;
     }
 }
 
@@ -1218,12 +1190,7 @@ function renderUserGoals() {
     goals.forEach(g => {
         const row = document.createElement("div");
         row.className = "user-goal-row" + (g.checked ? " checked" : "");
-        row.innerHTML = `
-            <button type="button" class="goal-check-btn" onclick="toggleUserGoalCheck(${g.id})">${g.checked ? "✔" : "○"}</button>
-            <span class="goal-emoji-pill" style="border-color: ${g.color}44; background: ${g.color}15;" onclick="promptEditGoalEmoji(${g.id})">${g.emoji}</span>
-            <span class="goal-text" contenteditable="true" spellcheck="false" onblur="updateGoalText(${g.id}, this)">${g.text}</span>
-            <input type="color" class="goal-color-picker" value="${g.color}" onchange="updateGoalColor(${g.id}, this.value)" title="Change color">
-        `;
+        row.innerHTML = goalRowHtml(g);
         container.appendChild(row);
     });
 }
@@ -1316,12 +1283,99 @@ function toggleTheme() {
 let activeEditingGoalIdx = 0;
 
 function escapeHtml(str) {
-    if (!str) return '';
+    if (str === null || str === undefined || str === false) return '';
     return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Only allow real CSS hex colours inside style="" / value="" attributes.
+function safeColor(value, fallback) {
+    return /^#[0-9a-fA-F]{3,8}$/.test(String(value || '')) ? value : (fallback || '#10b981');
+}
+
+// ---- Pure HTML builders (every user-controlled value is escaped; no names inside inline JS) ----
+function manageHabitItemHtml(h, archived) {
+    const id = Number(h.id);
+    const name = escapeHtml(h.name);
+    const icon = escapeHtml(h.icon || '🎯');
+    const dataAttrs = `data-id="${id}" data-name="${name}"`;
+    if (archived) {
+        return `
+                <div class="manage-habit-item" style="display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; background: rgba(255,255,255,0.02); border-radius: 8px; border: 1px solid rgba(255,255,255,0.04);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="opacity: 0.6;">${icon}</span>
+                        <strong style="font-size: 0.85rem; color: #94a3b8;">${name}</strong>
+                    </div>
+                    <div style="display: flex; gap: 0.35rem;">
+                        <button type="button" class="btn btn-sm btn-outline" ${dataAttrs} onclick="restoreHabit(this.dataset.id, this.dataset.name)" title="Restore Track">↩️ Restore</button>
+                        <button type="button" class="btn btn-sm btn-danger" ${dataAttrs} onclick="deletePermanently(this.dataset.id, this.dataset.name)" title="Permanently Delete">🗑️ Delete</button>
+                    </div>
+                </div>
+            `;
+    }
+    return `
+                <div class="manage-habit-item" style="display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0.6rem; margin-bottom: 0.35rem; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 1.05rem;">${icon}</span>
+                        <div>
+                            <strong style="font-size: 0.85rem; color: #fff;">${name}</strong>
+                            <div style="font-size: 0.7rem; color: #94a3b8; display: flex; gap: 0.4rem; align-items: center; margin-top: 1px;">
+                                <span style="background: rgba(16,185,129,0.15); color: #10b981; padding: 1px 5px; border-radius: 4px;">${escapeHtml(h.category)}</span>
+                                <span>Target: ${Number(h.daily_target) || 8}h/wk</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.35rem;">
+                        <button type="button" class="btn btn-sm btn-outline" data-id="${id}" onclick="openEditModalById(this.dataset.id)" title="Edit Track">✏️ Edit</button>
+                        <button type="button" class="btn btn-sm btn-outline" ${dataAttrs} onclick="archiveHabit(this.dataset.id, this.dataset.name)" title="Archive track">📦 Archive</button>
+                    </div>
+                </div>
+            `;
+}
+
+function openEditModalById(id) {
+    const h = (window.HABIT_CACHE || {})[String(id)];
+    if (!h) { showToast("Could not load that habit. Please refresh."); return; }
+    openEditModal(Number(h.id), h.name, h.category, h.description || '', h.icon || '🎯', safeColor(h.color), Number(h.daily_target) || 8);
+}
+
+function goalRowHtml(g) {
+    const color = safeColor(g.color);
+    return `
+            <button type="button" class="goal-check-btn" onclick="toggleUserGoalCheck(${Number(g.id)})">${g.checked ? "✔" : "○"}</button>
+            <span class="goal-emoji-pill" style="border-color: ${color}44; background: ${color}15;" onclick="promptEditGoalEmoji(${Number(g.id)})">${escapeHtml(g.emoji)}</span>
+            <span class="goal-text" contenteditable="true" spellcheck="false" onblur="updateGoalText(${Number(g.id)}, this)">${escapeHtml(g.text)}</span>
+            <input type="color" class="goal-color-picker" value="${color}" onchange="updateGoalColor(${Number(g.id)}, this.value)" title="Change color">
+        `;
+}
+
+function notificationItemHtml(n) {
+    return `
+            <div class="focus-notification-item">
+                <span class="notification-icon-box">${escapeHtml(n.icon || '🔔')}</span>
+                <div class="notification-text-content">
+                    <div class="notification-item-title">${escapeHtml(n.title)}</div>
+                    <div class="notification-item-msg">${escapeHtml(n.message)}</div>
+                    <div class="notification-item-time">${n.timestamp ? escapeHtml(String(n.timestamp).slice(0, 16).replace('T', ' ')) : ''}</div>
+                </div>
+            </div>
+        `;
+}
+
+function noteSummaryItemHtml(n) {
+    return `
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 0.4rem 0.6rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
+                                    <strong style="font-size: 0.78rem; color: #ffffff;">${escapeHtml(n.title)}</strong>
+                                    ${n.tag ? `<span style="font-size: 0.65rem; background: rgba(16,185,129,0.15); color: #10b981; padding: 1px 5px; border-radius: 4px;">#${escapeHtml(n.tag)}</span>` : ''}
+                                </div>
+                                <div style="font-size: 0.72rem; color: #cbd5e1; max-height: 48px; overflow: hidden; text-overflow: ellipsis; line-height: 1.35;">${escapeHtml(n.content)}</div>
+                            </div>
+                        `;
 }
 
 function openGoalsModal() {
@@ -1333,9 +1387,9 @@ function openGoalsModal() {
         container.innerHTML = goals.map((g, idx) => `
             <div class="goal-edit-row" data-goal-id="${g.id}">
                 <span class="goal-edit-idx">${idx + 1}.</span>
-                <button type="button" class="goal-edit-emoji-btn" id="modal-goal-emoji-${idx}" onclick="cycleGoalModalEmoji(${idx})" title="Click to cycle emoji">${g.emoji}</button>
+                <button type="button" class="goal-edit-emoji-btn" id="modal-goal-emoji-${idx}" onclick="cycleGoalModalEmoji(${idx})" title="Click to cycle emoji">${escapeHtml(g.emoji)}</button>
                 <input type="text" class="goal-edit-text-input" id="modal-goal-text-${idx}" value="${escapeHtml(g.text)}" placeholder="Enter goal priority..." maxlength="80">
-                <input type="color" class="goal-edit-color" id="modal-goal-color-${idx}" value="${g.color || '#10b981'}" title="Accent color">
+                <input type="color" class="goal-edit-color" id="modal-goal-color-${idx}" value="${safeColor(g.color)}" title="Accent color">
                 <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.74rem; color:var(--text-muted, #94a3b8); cursor:pointer;" title="Toggle completed">
                     <input type="checkbox" id="modal-goal-chk-${idx}" ${g.checked ? 'checked' : ''}>
                     <span>Done</span>
@@ -1645,18 +1699,9 @@ async function loadNotifications() {
             return;
         }
 
-        listEl.innerHTML = items.map(n => `
-            <div class="focus-notification-item">
-                <span class="notification-icon-box">${n.icon || '🔔'}</span>
-                <div class="notification-text-content">
-                    <div class="notification-item-title">${n.title}</div>
-                    <div class="notification-item-msg">${n.message}</div>
-                    <div class="notification-item-time">${n.timestamp ? n.timestamp.slice(0, 16).replace('T', ' ') : ''}</div>
-                </div>
-            </div>
-        `).join("");
+        listEl.innerHTML = items.map(notificationItemHtml).join("");
     } catch (err) {
-        listEl.innerHTML = `<div style="padding: 0.85rem; font-size: 0.75rem; color: #ef4444;">Error loading: ${err.message}</div>`;
+        listEl.innerHTML = `<div style="padding: 0.85rem; font-size: 0.75rem; color: #ef4444;">Error loading: ${escapeHtml(err.message)}</div>`;
     }
 }
 

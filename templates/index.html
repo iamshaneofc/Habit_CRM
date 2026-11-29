@@ -2894,7 +2894,7 @@ html[data-theme="light"] body {
 
                                                 <!-- Note trigger badge if notes present -->
                                                 {% if day_stat.notes %}
-                                                <span class="note-pill-btn has-note" onclick="openNoteModal({{ row.habit.id }}, '{{ row.habit.name | escape }}', '{{ day_stat.date_str }}')" title="Note: {{ day_stat.notes }}">📝</span>
+                                                <span class="note-pill-btn has-note" data-habit-name="{{ row.habit.name }}" onclick="openNoteModal({{ row.habit.id }}, this.dataset.habitName, '{{ day_stat.date_str }}')" title="Note: {{ day_stat.notes }}">📝</span>
                                                 {% endif %}
                                             </td>
                                         {% endfor %}

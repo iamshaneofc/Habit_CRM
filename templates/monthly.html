@@ -778,15 +778,7 @@
                     if (notes.length === 0) {
                         notesListEl.innerHTML = `<span style="font-size: 0.74rem; color: #64748b; font-style: italic;">No reflection notes recorded on this date.</span>`;
                     } else {
-                        notesListEl.innerHTML = notes.map(n => `
-                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 0.4rem 0.6rem;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;">
-                                    <strong style="font-size: 0.78rem; color: #ffffff;">${n.title}</strong>
-                                    ${n.tag ? `<span style="font-size: 0.65rem; background: rgba(16,185,129,0.15); color: #10b981; padding: 1px 5px; border-radius: 4px;">#${n.tag}</span>` : ''}
-                                </div>
-                                <div style="font-size: 0.72rem; color: #cbd5e1; max-height: 48px; overflow: hidden; text-overflow: ellipsis; line-height: 1.35;">${n.content}</div>
-                            </div>
-                        `).join('');
+                        notesListEl.innerHTML = notes.map(noteSummaryItemHtml).join('');
                     }
                 }
             } catch (err) {

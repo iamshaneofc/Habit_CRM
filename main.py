@@ -69,6 +69,10 @@ app = FastAPI(
     description="Python Habit Tracker with AWS RDS support, interactive weekly Monday-Sunday tracking and analytics",
     version="1.0.0",
     lifespan=lifespan,
+    # The interactive API docs / schema are a development aid; do not publish the endpoint map in production.
+    docs_url=None if config.is_production() else "/docs",
+    redoc_url=None if config.is_production() else "/redoc",
+    openapi_url=None if config.is_production() else "/openapi.json",
     middleware=[Middleware(VercelPathNormalizer), Middleware(RequestLoggingMiddleware)]
 )
 
@@ -111,6 +115,12 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+    # Not a full script CSP (the pages use inline scripts) but blocks framing, <base> hijacking,
+    # plugin content and cross-site form posts.
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+    if config.is_production():
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Dynamic, per-user responses must not be reused by shared caches without revalidation.
     if "cache-control" not in response.headers and not request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "private, no-cache"

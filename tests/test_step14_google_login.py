@@ -169,6 +169,7 @@ def test_state_cookie_and_claim_validation_failures():
     assert r.headers["location"] == "/login?error=google_failed"
     # forged cookie (wrong signature)
     state, nonce, challenge, q, url = _begin()
+    client.cookies.clear()          # drop the genuine cookie so only the forged one is sent
     client.cookies.set(google_auth.STATE_COOKIE, jwt.encode({"st": state, "no": nonce, "cv": "v", "purpose": "google_oauth",
                                                              "exp": int(time.time()) + 600}, "attacker-key", algorithm="HS256"))
     r = client.get(f"/auth/google/callback?code=abc&state={state}", follow_redirects=False)

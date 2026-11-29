@@ -366,8 +366,8 @@ async def get_category_chart_data(
     }
 
 @router.get("/api/database/status")
-async def database_status():
-    """Returns database configuration and connectivity status securely."""
+async def database_status(current_user: User = Depends(get_current_user)):
+    """Database engine and connectivity (signed-in users only; never exposes hostnames or credentials)."""
     is_connected = False
     try:
         from sqlalchemy import text
@@ -379,7 +379,7 @@ async def database_status():
 
     return {
         "status": "connected" if is_connected else "disconnected",
-        "info": config.get_display_info(),
+        "info": {k: v for k, v in config.get_display_info().items() if k != "target"},
         "is_fallback": getattr(config, "_active_fallback", False)
     }
 

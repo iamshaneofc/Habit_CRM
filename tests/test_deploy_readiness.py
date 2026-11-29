@@ -49,7 +49,7 @@ def test_runtime_requirements_are_pinned():
 def test_dev_requirements_include_test_client_dependency():
     with open(os.path.join(ROOT, "requirements-dev.txt"), encoding="utf-8") as f:
         text = f.read()
-    assert re.search(r"^httpx==", text, flags=re.M), "starlette.testclient needs httpx"
+    assert re.search(r"^httpx2?==", text, flags=re.M), "starlette.testclient needs an HTTP client package"
 
 
 def test_render_blueprint_commands_exist():
