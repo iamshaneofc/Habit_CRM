@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Legal{% endblock %} — Habit CRM</title>
+    <meta name="description" content="{% block description %}Legal information for Habit CRM{% endblock %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261107_v5">
+    <style>
+        .legal-wrap { max-width: 760px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; color: var(--text-secondary, #cbd5e1); line-height: 1.7; }
+        .legal-wrap h1 { font-family: Outfit, Inter, sans-serif; color: var(--text-primary, #f1f5f9); margin-bottom: 0.25rem; }
+        .legal-wrap h2 { color: var(--text-primary, #f1f5f9); font-size: 1.1rem; margin-top: 2rem; }
+        .legal-wrap a { color: #10b981; }
+        .legal-meta { font-size: 0.85rem; opacity: 0.8; margin-bottom: 1.5rem; }
+        .legal-nav { display: flex; gap: 1rem; margin-bottom: 1.5rem; font-size: 0.9rem; }
+        .legal-wrap ul { padding-left: 1.2rem; }
+    </style>
+</head>
+<body class="dark-theme">
+    <main class="legal-wrap">
+        <nav class="legal-nav" aria-label="Legal pages">
+            <a href="/">← Back to app</a>
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms of Service</a>
+        </nav>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

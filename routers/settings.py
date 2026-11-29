@@ -2,13 +2,14 @@
 import timeutil
 from typing import Optional
 
-from fastapi import Depends, APIRouter
-from fastapi.responses import JSONResponse
+from fastapi import Depends, APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
-from auth import get_current_user_optional
+from auth import get_current_user, get_current_user_optional, check_rate_limit
+import data_portability
 import services
 from schemas import SettingsUpdateRequest, WeeklyGoalsUpdateRequest
 
@@ -68,15 +69,47 @@ async def update_weekly_goals_api(
 
 @router.get("/api/settings/export")
 async def export_data_api(
+    format: str = "json",
     current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db)
 ):
+    """Exports the user's data: `?format=json` (complete backup, default) or `?format=csv` (habit logs)."""
+    stamp = timeutil.today().isoformat()
+    if format.lower() == "csv":
+        if current_user is None:
+            raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
+        return Response(
+            content=data_portability.export_logs_csv(db, current_user),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename=habit-logs-{stamp}.csv"},
+        )
+    if format.lower() != "json":
+        raise HTTPException(status_code=400, detail="format must be 'json' or 'csv'")
     user_id = current_user.id if current_user else None
     export_payload = services.export_user_data(db, user_id=user_id)
     return JSONResponse(
         content=export_payload,
-        headers={"Content-Disposition": f"attachment; filename=focus-os-export-{timeutil.today().isoformat()}.json"}
+        headers={"Content-Disposition": f"attachment; filename=focus-os-export-{stamp}.json"}
     )
+
+@router.post("/api/settings/import")
+async def import_data_api(request: Request, current_user: User = Depends(get_current_user),
+                          db: Session = Depends(get_db)):
+    """Merges a JSON backup (as produced by Export) into the signed-in account. Never overwrites existing logs."""
+    check_rate_limit(request, action="import", max_attempts=5, window_seconds=300,
+                     identifier=f"user:{current_user.id}")
+    if current_user.email == "demo@habitcrm.com":
+        raise HTTPException(status_code=403, detail="Import is disabled on the shared demo account.")
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > data_portability.MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="File is too large (limit 10 MB).")
+    raw = await request.body()
+    try:
+        data = data_portability.parse_import_bytes(raw)
+        summary = data_portability.import_user_data(db, current_user, data)
+    except data_portability.ImportError_ as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"success": True, "summary": summary}
 
 @router.get("/api/notifications")
 async def get_notifications_api(

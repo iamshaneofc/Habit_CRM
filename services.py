@@ -1083,7 +1083,7 @@ def export_user_data(db: Session, user_id: Optional[int]) -> dict:
         log_query = log_query.filter(HabitLog.user_id.is_(None))
     logs = log_query.all()
 
-    notes = get_notes(db, user_id=user_id, limit=1000)
+    notes = get_notes(db, user_id=user_id, limit=100000)
 
     return {
         "export_version": "1.0.0",

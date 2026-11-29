@@ -1698,3 +1698,83 @@ function populateTimezoneList() {
         if (res.ok) window.location.reload();
     } catch (e) { /* non-fatal */ }
 })();
+
+// ---- Data portability & account deletion ------------------------------------
+async function exportLogsCsv() {
+    try {
+        const res = await fetch("/api/settings/export?format=csv");
+        if (!res.ok) throw new Error("Export failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `habit_logs_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("CSV exported successfully!");
+    } catch (err) {
+        showToast("Error exporting CSV: " + err.message);
+    }
+}
+
+async function importUserData(input) {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { showToast("File is too large (limit 10 MB)."); return; }
+    if (!confirm("Import this backup into your account? Existing logs are never overwritten; missing habits, logs and notes are added.")) return;
+    try {
+        const text = await file.text();
+        const res = await fetch("/api/settings/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: text
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Import failed");
+        const s = data.summary;
+        showToast(`Imported ${s.habits_added} habits, ${s.logs_added} logs, ${s.notes_added} notes.`);
+        setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+        showToast("Import failed: " + err.message);
+    }
+}
+
+function openDeleteAccountModal() {
+    const modal = document.getElementById("delete-account-modal");
+    if (!modal) return;
+    document.getElementById("delete-account-password").value = "";
+    document.getElementById("delete-account-confirm").value = "";
+    document.getElementById("delete-account-error").textContent = "";
+    modal.style.display = "flex";
+}
+
+function closeDeleteAccountModal() {
+    const modal = document.getElementById("delete-account-modal");
+    if (modal) modal.style.display = "none";
+}
+
+async function submitDeleteAccount() {
+    const btn = document.getElementById("delete-account-submit");
+    const err = document.getElementById("delete-account-error");
+    err.textContent = "";
+    btn.disabled = true;
+    try {
+        const res = await fetch("/api/account/delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                password: document.getElementById("delete-account-password").value,
+                confirm: document.getElementById("delete-account-confirm").value
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not delete account");
+        window.location.href = "/login";
+    } catch (e) {
+        err.textContent = e.message;
+        btn.disabled = false;
+    }
+}

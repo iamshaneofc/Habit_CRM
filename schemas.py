@@ -137,3 +137,8 @@ class ResetPasswordRequest(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str = Field(..., min_length=1, max_length=200)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=256)
+    confirm: str = Field(..., max_length=20)

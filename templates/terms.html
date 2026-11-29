@@ -1,0 +1,47 @@
+{% extends "legal_base.html" %}
+{% block title %}Terms of Service{% endblock %}
+{% block description %}The terms for using Habit CRM.{% endblock %}
+{% block content %}
+<h1>Terms of Service</h1>
+<p class="legal-meta">Last updated: {{ last_updated }}</p>
+
+<p>By creating an account or using Habit CRM ("the service") you agree to these terms. If you do not agree, please do not use the service.</p>
+
+<h2>1. The service</h2>
+<p>Habit CRM is a personal habit-tracking tool. We may add, change or remove features over time. We aim for high availability
+but do not guarantee uninterrupted or error-free operation.</p>
+
+<h2>2. Your account</h2>
+<ul>
+    <li>You must provide a valid email address and keep your password confidential. You are responsible for activity under your account.</li>
+    <li>You must be old enough to enter a binding agreement where you live, and at least 13 years old.</li>
+    <li>The shared demo account is for evaluation only; do not store personal information in it.</li>
+</ul>
+
+<h2>3. Acceptable use</h2>
+<p>You agree not to: attempt to access other users' data; probe, overload or disrupt the service; bypass rate limits or security
+controls; use the service for unlawful content; or use automated means to create accounts at scale.</p>
+
+<h2>4. Your content</h2>
+<p>You own the habits, logs and notes you create. You grant us a limited licence to store and process them solely to operate
+the service for you. You can export or delete your content at any time from Settings.</p>
+
+<h2>5. Termination</h2>
+<p>You may delete your account at any time. We may suspend or terminate accounts that violate these terms or threaten the
+security or stability of the service.</p>
+
+<h2>6. Disclaimers</h2>
+<p>The service is provided "as is" without warranties of any kind. Habit CRM is not medical, psychological or professional advice.
+Keep your own backups of anything important (the Export feature exists for this reason).</p>
+
+<h2>7. Limitation of liability</h2>
+<p>To the maximum extent permitted by law, we are not liable for indirect or consequential damages, or for loss of data, arising
+from your use of the service.</p>
+
+<h2>8. Changes</h2>
+<p>We may update these terms. Continued use after an update means you accept the new terms. Material changes will be announced
+in the app or by email.</p>
+
+<h2>9. Contact</h2>
+<p><a href="mailto:{{ contact_email }}">{{ contact_email }}</a> · See also our <a href="/privacy">Privacy Policy</a>.</p>
+{% endblock %}

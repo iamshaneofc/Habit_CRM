@@ -1,4 +1,5 @@
 """HTML pages (dashboard, monthly, notes, login, register, onboarding)."""
+import os
 import timeutil
 from datetime import date, datetime
 from typing import Optional
@@ -43,6 +44,20 @@ async def verify_email_page(request: Request):
     # The token is only consumed by the POST made from this page, so link scanners that
     # prefetch the emailed URL cannot burn it.
     return render_template(request, "verify_email.html")
+
+LEGAL_LAST_UPDATED = "29 November 2026"
+
+def _legal_context() -> dict:
+    return {"last_updated": LEGAL_LAST_UPDATED,
+            "contact_email": os.getenv("CONTACT_EMAIL", "support@example.com")}
+
+@router.get("/privacy", response_class=HTMLResponse)
+async def privacy_page(request: Request):
+    return render_template(request, "privacy.html", _legal_context())
+
+@router.get("/terms", response_class=HTMLResponse)
+async def terms_page(request: Request):
+    return render_template(request, "terms.html", _legal_context())
 
 @router.get("/logout")
 async def logout_redirect():
