@@ -37,6 +37,12 @@ async def forgot_password_page(request: Request):
 async def reset_password_page(request: Request):
     return render_template(request, "reset_password.html")
 
+@router.get("/verify-email", response_class=HTMLResponse)
+async def verify_email_page(request: Request):
+    # The token is only consumed by the POST made from this page, so link scanners that
+    # prefetch the emailed URL cannot burn it.
+    return render_template(request, "verify_email.html")
+
 @router.get("/logout")
 async def logout_redirect():
     response = RedirectResponse(url="/login", status_code=303)

@@ -120,6 +120,12 @@ def get_current_user(
         )
     return user
 
+def get_verified_user(user: User = Depends(get_current_user)) -> User:
+    """FastAPI dependency for features that need a confirmed email address (e.g. reminders)."""
+    if not user.email_verified:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Please verify your email address first.")
+    return user
+
 # ========================================================
 # Password policy
 # ========================================================

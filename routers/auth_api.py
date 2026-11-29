@@ -14,15 +14,33 @@ from auth import get_current_user, SESSION_COOKIE_NAME, check_rate_limit
 from seed_data import seed_default_habits
 import auth_tokens
 import email_service
-from schemas import LoginRequest, RegisterRequest, ForgotPasswordRequest, ResetPasswordRequest
+from schemas import LoginRequest, RegisterRequest, ForgotPasswordRequest, ResetPasswordRequest, VerifyEmailRequest
 
 router = APIRouter()
 
 # ========================================================
 # REST API Endpoints: Authentication
 # ========================================================
+VERIFY_TOKEN_TTL = timedelta(hours=48)
+
+def _send_verification_email(to: str, link: str) -> None:
+    email_service.send_verification_email(to, link, int(VERIFY_TOKEN_TTL.total_seconds() // 3600))
+
+def _queue_verification_email(request: Request, db: Session, user: User, background: BackgroundTasks) -> bool:
+    """Creates a verification token and queues the email. Never raises (registration must not fail on email problems)."""
+    try:
+        raw = auth_tokens.create_token(db, user, auth_tokens.PURPOSE_VERIFY, VERIFY_TOKEN_TTL)
+        link = f"{email_service.get_base_url(request)}/verify-email?token={raw}"
+        background.add_task(_send_verification_email, user.email, link)
+        return True
+    except Exception:
+        import logging
+        logging.getLogger("habit_crm").exception("Could not queue verification email for user %s", user.id)
+        return False
+
 @router.post("/api/auth/register")
-async def register_api(request: Request, payload: RegisterRequest, db: Session = Depends(get_db)):
+async def register_api(request: Request, payload: RegisterRequest, background: BackgroundTasks,
+                       db: Session = Depends(get_db)):
     """Registers a new user account with rate limit protection."""
     check_rate_limit(request, action="register", max_attempts=10, window_seconds=60)
 
@@ -43,6 +61,8 @@ async def register_api(request: Request, payload: RegisterRequest, db: Session =
 
     # Seed initial default habits for the new user
     seed_default_habits(db, force=False, seed_sample_logs=True, user_id=user.id)
+
+    _queue_verification_email(request, db, user, background)
 
     token = auth.create_user_token(user)
     response = JSONResponse({
@@ -260,3 +280,31 @@ async def reset_password_api(request: Request, payload: ResetPasswordRequest, db
     user.locked_until = None
     db.commit()
     return {"success": True, "message": "Password updated. You can now sign in with your new password."}
+
+# ========================================================
+# Email verification
+# ========================================================
+@router.post("/api/auth/verify-email")
+async def verify_email_api(request: Request, payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+    """Confirms an email address from the emailed link. Works whether or not the user is signed in."""
+    check_rate_limit(request, action="verify_email", max_attempts=20, window_seconds=60)
+    user = auth_tokens.consume_token(db, payload.token, auth_tokens.PURPOSE_VERIFY)
+    if user is None:
+        raise HTTPException(status_code=400, detail="This verification link is invalid or has expired. Sign in and request a new one.")
+    if not user.email_verified:
+        user.email_verified = True
+        user.email_verified_at = auth._utcnow_naive()
+        db.commit()
+    return {"success": True, "message": "Email confirmed. Thank you!"}
+
+@router.post("/api/auth/resend-verification")
+async def resend_verification_api(request: Request, background: BackgroundTasks,
+                                  current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Sends a fresh verification link to the signed-in user (max 3 per hour)."""
+    check_rate_limit(request, action="resend_verification", max_attempts=3, window_seconds=3600,
+                     identifier=f"user:{current_user.id}")
+    if current_user.email_verified:
+        return {"success": True, "message": "Your email is already verified."}
+    if not _queue_verification_email(request, db, current_user, background):
+        raise HTTPException(status_code=503, detail="Email delivery is not configured right now. Please try again later.")
+    return {"success": True, "message": "Verification email sent. Check your inbox."}

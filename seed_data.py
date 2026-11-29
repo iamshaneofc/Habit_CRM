@@ -194,12 +194,17 @@ def ensure_demo_user_seeded(db: Session, force_refresh_logs: bool = False):
             email=demo_email,
             hashed_password=auth.hash_password("demo123"),
             full_name="Alex Mercer (Demo)",
-            is_active=True
+            is_active=True,
+            email_verified=True
         )
         db.add(demo_user)
         db.commit()
         db.refresh(demo_user)
         print(f"Created demo user: {demo_user.email} (id={demo_user.id})")
+
+    if not demo_user.email_verified:
+        demo_user.email_verified = True
+        db.commit()
 
     # Verify habits exist for demo user and are the Focus OS tracks
     habits = db.query(Habit).filter(Habit.user_id == demo_user.id).order_by(Habit.display_order).all()

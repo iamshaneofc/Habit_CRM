@@ -54,6 +54,7 @@ TEST_SUITES = [
     ("Step 3: Observability & Health", "tests/test_step3_observability.py"),
     ("Step 4: Security (limits, lockout, revocation, CSRF)", "tests/test_step4_security.py"),
     ("Step 5: Password Reset", "tests/test_step5_password_reset.py"),
+    ("Step 6: Email Verification", "tests/test_step6_email_verification.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),

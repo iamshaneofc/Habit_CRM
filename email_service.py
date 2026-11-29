@@ -107,3 +107,11 @@ def send_password_reset_email(to: str, link: str, ttl_minutes: int) -> bool:
     html = _wrap_html("Reset your password", f"<p>This link is valid for {ttl_minutes} minutes and works once.</p>"
                       + _button(link, "Choose a new password"))
     return send_email(to, f"Reset your {APP_NAME} password", text, html)
+
+
+def send_verification_email(to: str, link: str, ttl_hours: int) -> bool:
+    text = (f"Welcome to {APP_NAME}! Please confirm your email address:\n\n{link}\n\n"
+            f"This link is valid for {ttl_hours} hours.")
+    html = _wrap_html("Confirm your email", f"<p>Welcome! Confirm your address to secure your account and enable reminders. "
+                      f"The link is valid for {ttl_hours} hours.</p>" + _button(link, "Confirm email"))
+    return send_email(to, f"Confirm your {APP_NAME} email", text, html)

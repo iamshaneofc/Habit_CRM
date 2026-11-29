@@ -2524,6 +2524,31 @@ html[data-theme="light"] body {
         </div>
     </header>
 
+    {% if current_user and not current_user.email_verified %}
+    <div id="verify-banner" role="status" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9000;display:flex;gap:12px;align-items:center;padding:10px 16px;border-radius:12px;background:rgba(15,23,42,0.96);border:1px solid rgba(16,185,129,0.45);color:#e2e8f0;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,0.4);max-width:92vw;">
+        <span>📧 Please confirm your email address to secure your account.</span>
+        <button type="button" id="verify-resend-btn" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer;">Resend email</button>
+        <button type="button" id="verify-dismiss-btn" aria-label="Dismiss" style="background:transparent;border:0;color:#94a3b8;cursor:pointer;font-size:16px;">✕</button>
+    </div>
+    <script>
+        (function () {
+            const banner = document.getElementById("verify-banner");
+            if (sessionStorage.getItem("verifyBannerDismissed")) { banner.remove(); return; }
+            document.getElementById("verify-dismiss-btn").onclick = function () {
+                sessionStorage.setItem("verifyBannerDismissed", "1"); banner.remove();
+            };
+            document.getElementById("verify-resend-btn").onclick = async function () {
+                const btn = this; btn.disabled = true; btn.textContent = "Sending...";
+                try {
+                    const res = await fetch("/api/auth/resend-verification", { method: "POST" });
+                    const data = await res.json();
+                    btn.textContent = res.ok ? "Sent ✓" : (data.detail || "Failed");
+                } catch (e) { btn.textContent = "Failed"; }
+            };
+        })();
+    </script>
+    {% endif %}
+
     <!-- Main Viewport Container (Fit in 1 Screen) -->
     <main class="focus-main-container">
         <!-- Subheader: Week Selector & Tagline -->

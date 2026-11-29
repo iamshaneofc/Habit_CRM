@@ -1,5 +1,5 @@
 from datetime import datetime, date, timezone
-from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
+from sqlalchemy import false, Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -25,6 +25,8 @@ class User(Base):
     weekly_goals = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True)
     # Security: bumping token_version revokes every JWT issued before (logout-all, password change/reset)
+    email_verified = Column(Boolean, nullable=False, default=False, server_default=false())
+    email_verified_at = Column(DateTime, nullable=True)
     token_version = Column(Integer, nullable=False, default=0, server_default="0")
     # Security: temporary account lockout after repeated failed logins (naive UTC)
     failed_login_count = Column(Integer, nullable=False, default=0, server_default="0")
@@ -52,6 +54,7 @@ class User(Base):
             "notifications_enabled": bool(self.notifications_enabled),
             "weekly_goals": self.weekly_goals,
             "is_active": self.is_active,
+            "email_verified": bool(self.email_verified),
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 

@@ -96,8 +96,11 @@ def sync_missing_columns(bind) -> list:
                 continue
             ddl = f"ALTER TABLE {prep.quote(table.name)} ADD COLUMN {prep.quote(col.name)} {col.type.compile(dialect=conn.dialect)}"
             if col.server_default is not None:
-                raw = getattr(col.server_default.arg, "text", col.server_default.arg)
-                raw = str(raw)
+                arg = col.server_default.arg
+                if hasattr(arg, "compile"):  # SQL expression such as false() / text("0")
+                    raw = str(arg.compile(dialect=conn.dialect, compile_kwargs={"literal_binds": True}))
+                else:
+                    raw = str(arg)
                 is_literal = raw.lstrip("-").replace(".", "", 1).isdigit() or raw.upper() in ("TRUE", "FALSE", "NULL")
                 ddl += f" DEFAULT {raw if is_literal else repr(raw)}"
                 if not col.nullable:
