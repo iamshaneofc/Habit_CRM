@@ -85,7 +85,11 @@ Habit_CRM/
 ├── auth.py                     # Password hashing, JWT token handling, rate limiting
 ├── config.py                   # Environment configuration & sanitized display info
 ├── database.py                 # Engine initialization, get_db session dependency
-├── main.py                     # FastAPI application endpoints & security middleware
+├── main.py                     # App factory: middleware, exception handlers, router registration
+├── routers/                    # Endpoints by feature: pages, auth_api, habits, notes, settings, onboarding, health
+├── schemas.py                  # Pydantic request schemas
+├── web.py                      # Template engine & render helper
+├── observability.py            # JSON logging, request IDs, optional Sentry
 ├── models.py                   # Relational ORM models (User, Habit, HabitLog)
 ├── services.py                 # Monday-Sunday date logic, streak algorithms, metrics
 ├── seed_data.py                # User-specific default 10 foundational habits seeder
