@@ -1,5 +1,5 @@
 from datetime import datetime, date, timezone
-from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, desc
+from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime, ForeignKey, UniqueConstraint, Text, Index, desc
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -24,6 +24,11 @@ class User(Base):
     notifications_enabled = Column(Boolean, default=True)
     weekly_goals = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True)
+    # Security: bumping token_version revokes every JWT issued before (logout-all, password change/reset)
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
+    # Security: temporary account lockout after repeated failed logins (naive UTC)
+    failed_login_count = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
@@ -166,3 +171,18 @@ class Note(Base):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None
         }
+
+
+class RateLimitEvent(Base):
+    """One row per rate-limited attempt. Stored in the DB so limits survive restarts,
+    work across multiple workers and on serverless platforms."""
+    __tablename__ = "rate_limit_events"
+
+    id = Column(Integer, primary_key=True)
+    action = Column(String(50), nullable=False)
+    identifier = Column(String(120), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+
+    __table_args__ = (
+        Index("ix_rate_limit_lookup", "action", "identifier", "created_at"),
+    )

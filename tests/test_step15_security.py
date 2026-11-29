@@ -102,6 +102,7 @@ def test_unauthenticated_endpoint_protection():
             assert r.status_code in (401, 303), f"Unauthenticated request to {path} not blocked: {r.status_code}"
 
 def test_rate_limiting():
+    os.environ["RATE_LIMIT_DISABLED"] = "0"  # the runner disables the limiter globally
     with TestClient(app) as client:
         # Send 12 rapid registration attempts from same client IP
         blocked = False

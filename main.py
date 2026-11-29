@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 import re
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -40,8 +40,9 @@ async def lifespan(app: FastAPI):
             logger.warning("Database connection failed on startup: %s", status)
         else:
             try:
-                # Ensure tables exist
+                # Ensure tables exist and any columns added since the DB was created are present
                 Base.metadata.create_all(bind=database.engine)
+                database.upgrade_schema(database.engine)
                 # Seed default 10 habits if table is empty
                 db = database.SessionLocal()
                 try:
@@ -90,6 +91,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# CSRF defence: state-changing requests must come from this site (or an allowed CORS origin).
+# Browsers always attach Origin to cross-site POST/PUT/PATCH/DELETE, so a mismatch is a forged request.
+# Non-browser clients (curl, API clients, tests) send no Origin and are unaffected; they do not
+# ride on ambient cookies the way a browser does.
+_UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+@app.middleware("http")
+async def csrf_origin_check(request: Request, call_next):
+    if request.method in _UNSAFE_METHODS:
+        origin = request.headers.get("origin")
+        if origin:
+            from urllib.parse import urlparse
+            origin_host = urlparse(origin).netloc.lower()
+            allowed_hosts = {request.headers.get("host", "").lower(),
+                             request.headers.get("x-forwarded-host", "").lower()}
+            if origin_host not in allowed_hosts and origin not in config.CORS_ORIGINS:
+                return JSONResponse(status_code=403, content={"detail": "Cross-site request blocked."})
+        elif request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+            return JSONResponse(status_code=403, content={"detail": "Cross-site request blocked."})
+    return await call_next(request)
+
 # Security Headers Middleware
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
@@ -99,6 +121,18 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+# Auth forms show `detail` directly, so give them a readable string instead of pydantic's error list.
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/auth/"):
+        first = exc.errors()[0] if exc.errors() else {}
+        message = str(first.get("msg", "Invalid input.")).removeprefix("Value error, ")
+        return JSONResponse(status_code=422, content={"detail": message})
+    return await request_validation_exception_handler(request, exc)
 
 # Global exception handler: full diagnostics in development, generic message in production.
 @app.exception_handler(Exception)
@@ -157,8 +191,15 @@ class LoginRequest(BaseModel):
 
 class RegisterRequest(BaseModel):
     email: str
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=1, max_length=256)
     full_name: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_password_policy(self):
+        problem = auth.validate_password_strength(self.password, self.email)
+        if problem:
+            raise ValueError(problem)
+        return self
 
     @field_validator("email")
     @classmethod
@@ -479,7 +520,7 @@ async def register_api(request: Request, payload: RegisterRequest, db: Session =
     # Seed initial default habits for the new user
     seed_default_habits(db, force=False, seed_sample_logs=True, user_id=user.id)
 
-    token = auth.create_access_token({"sub": str(user.id), "email": user.email})
+    token = auth.create_user_token(user)
     response = JSONResponse({
         "success": True,
         "message": "Account created successfully.",
@@ -503,12 +544,17 @@ async def login_api(request: Request, payload: LoginRequest, db: Session = Depen
 
     clean_email = payload.email.lower().strip()
     user = db.query(User).filter(User.email == clean_email).first()
+    if user:
+        auth.ensure_not_locked(user)
     if not user or not auth.verify_password(payload.password, user.hashed_password):
+        if user:
+            auth.record_failed_login(db, user)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is deactivated.")
+    auth.record_successful_login(db, user)
 
-    token = auth.create_access_token({"sub": str(user.id), "email": user.email})
+    token = auth.create_user_token(user)
     response = JSONResponse({
         "success": True,
         "message": "Signed in successfully.",
@@ -532,6 +578,50 @@ async def logout_api():
     response.delete_cookie(SESSION_COOKIE_NAME)
     return response
 
+def _set_session_cookie(response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=config.is_production(),
+        max_age=7 * 24 * 3600
+    )
+
+@app.post("/api/auth/logout-all")
+async def logout_all_api(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Signs the user out on every device by revoking all previously issued tokens."""
+    current_user.token_version = int(current_user.token_version or 0) + 1
+    db.commit()
+    response = JSONResponse({"success": True, "message": "Signed out on all devices."})
+    response.delete_cookie(SESSION_COOKIE_NAME)
+    return response
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=1, max_length=256)
+
+@app.post("/api/auth/change-password")
+async def change_password_api(request: Request, payload: ChangePasswordRequest,
+                              current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Changes the password, revokes all other sessions and keeps this one signed in."""
+    check_rate_limit(request, action="change_password", max_attempts=10, window_seconds=60,
+                     identifier=f"user:{current_user.id}")
+    if current_user.email == "demo@habitcrm.com":
+        raise HTTPException(status_code=403, detail="The demo account's password cannot be changed.")
+    if not auth.verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    problem = auth.validate_password_strength(payload.new_password, current_user.email)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    current_user.hashed_password = auth.hash_password(payload.new_password)
+    current_user.token_version = int(current_user.token_version or 0) + 1
+    db.commit()
+    token = auth.create_user_token(current_user)
+    response = JSONResponse({"success": True, "message": "Password updated. Other devices were signed out.", "token": token})
+    _set_session_cookie(response, token)
+    return response
+
 @app.get("/api/auth/me")
 async def get_me(current_user: User = Depends(get_current_user)):
     """Returns details for the currently authenticated user."""
@@ -547,7 +637,7 @@ async def demo_login_api(request: Request, db: Session = Depends(get_db)):
     from seed_data import ensure_demo_user_seeded
     demo_user = ensure_demo_user_seeded(db)
 
-    token = auth.create_access_token({"sub": str(demo_user.id), "email": demo_user.email})
+    token = auth.create_user_token(demo_user)
     response = JSONResponse({
         "success": True,
         "message": "Demo mode activated with full account features.",
@@ -569,7 +659,7 @@ async def demo_login_get(request: Request, db: Session = Depends(get_db)):
     """Direct URL access to instantly activate demo session and redirect to dashboard."""
     from seed_data import ensure_demo_user_seeded
     demo_user = ensure_demo_user_seeded(db)
-    token = auth.create_access_token({"sub": str(demo_user.id), "email": demo_user.email})
+    token = auth.create_user_token(demo_user)
     response = RedirectResponse(url="/", status_code=303)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,

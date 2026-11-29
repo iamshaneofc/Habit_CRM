@@ -11,9 +11,15 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
+import logging
+import time
+
+import database
 from config import config
 from database import get_db
-from models import User
+from models import User, RateLimitEvent
+
+logger = logging.getLogger("habit_crm.auth")
 
 # JWT Settings
 JWT_SECRET = config.SECRET_KEY
@@ -41,6 +47,13 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def create_user_token(user: User, expires_delta: Optional[timedelta] = None) -> str:
+    """Issues a session token bound to the user's current token_version (enables revocation)."""
+    return create_access_token(
+        {"sub": str(user.id), "email": user.email, "tv": int(user.token_version or 0)},
+        expires_delta,
+    )
 
 def decode_access_token(token: str) -> Optional[dict]:
     """Decodes and validates a signed JWT token."""
@@ -80,6 +93,16 @@ def get_current_user_optional(
         return None
 
     user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    if user is None:
+        return None
+    # Revocation: tokens issued before the last token_version bump are rejected.
+    # Tokens without a "tv" claim are treated as version 0.
+    try:
+        token_version = int(payload.get("tv", 0))
+    except (ValueError, TypeError):
+        return None
+    if token_version != int(user.token_version or 0):
+        return None
     return user
 
 def get_current_user(
@@ -98,30 +121,106 @@ def get_current_user(
     return user
 
 # ========================================================
-# IP-based Rate Limiting for Abuse Prevention
+# Password policy
 # ========================================================
-import time
-from collections import defaultdict
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72  # bcrypt silently truncates / rejects anything longer
+_COMMON_PASSWORDS = {
+    "password", "password1", "password12", "password123", "12345678", "123456789", "1234567890",
+    "qwerty123", "qwertyuiop", "iloveyou", "11111111", "abc12345", "welcome1", "letmein123",
+    "admin123", "football1", "baseball1", "monkey123", "dragon123", "changeme",
+}
 
-_rate_limits = defaultdict(lambda: defaultdict(list))
+def validate_password_strength(password: str, email: Optional[str] = None) -> Optional[str]:
+    """Returns a human-readable problem description, or None if the password is acceptable."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Password must be at least {MIN_PASSWORD_LENGTH} characters long."
+    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        return f"Password must be at most {MAX_PASSWORD_BYTES} bytes long."
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must contain at least one letter and one number."
+    lowered = password.lower()
+    if lowered in _COMMON_PASSWORDS:
+        return "That password is too common. Please choose a less predictable one."
+    if email and lowered == email.lower().strip():
+        return "Password must not be the same as your email address."
+    return None
 
-def check_rate_limit(request: Request, action: str = "auth", max_attempts: int = 15, window_seconds: int = 60):
-    """
-    Enforces IP-based rate limiting for sensitive endpoints (e.g. login, register).
-    Raises HTTPException(429) if exceeded.
-    """
-    client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    attempts = _rate_limits[action][client_ip]
-    
-    # Filter out attempts older than window
-    _rate_limits[action][client_ip] = [t for t in attempts if now - t < window_seconds]
-    
-    if len(_rate_limits[action][client_ip]) >= max_attempts:
+# ========================================================
+# Account lockout (per account, complements the per-IP rate limit)
+# ========================================================
+MAX_FAILED_LOGINS = 5
+LOCKOUT_MINUTES = 15
+
+def _utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+def ensure_not_locked(user: User) -> None:
+    """Raises 429 if the account is temporarily locked."""
+    if user.locked_until and user.locked_until > _utcnow_naive():
+        minutes = max(1, int((user.locked_until - _utcnow_naive()).total_seconds() // 60) + 1)
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many {action} attempts. Please wait a minute before trying again."
+            detail=f"Too many failed sign-in attempts. Try again in about {minutes} minute(s) or reset your password.",
         )
-    
-    _rate_limits[action][client_ip].append(now)
 
+def record_failed_login(db: Session, user: User) -> None:
+    user.failed_login_count = int(user.failed_login_count or 0) + 1
+    if user.failed_login_count >= MAX_FAILED_LOGINS:
+        user.locked_until = _utcnow_naive() + timedelta(minutes=LOCKOUT_MINUTES)
+        user.failed_login_count = 0
+    db.commit()
+
+def record_successful_login(db: Session, user: User) -> None:
+    if user.failed_login_count or user.locked_until:
+        user.failed_login_count = 0
+        user.locked_until = None
+        db.commit()
+
+# ========================================================
+# Rate limiting for abuse prevention (stored in the database)
+# ========================================================
+def get_client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+def check_rate_limit(request: Request, action: str = "auth", max_attempts: int = 15,
+                     window_seconds: int = 60, identifier: Optional[str] = None):
+    """
+    Enforces rate limiting (per client IP unless `identifier` is given) for sensitive endpoints.
+    Counters live in the `rate_limit_events` table, so they survive restarts and are shared by all
+    workers/instances. Raises HTTPException(429) when exceeded. Fails open (and logs) if the
+    database is unavailable, so a DB blip cannot lock everybody out.
+    Set RATE_LIMIT_DISABLED=1 to turn limiting off (used by the automated test runner only).
+    """
+    if os.getenv("RATE_LIMIT_DISABLED") == "1":
+        return
+    ident = (identifier or get_client_ip(request))[:120]
+    now = _utcnow_naive()
+    cutoff = now - timedelta(seconds=window_seconds)
+    db = database.SessionLocal()
+    try:
+        db.query(RateLimitEvent).filter(
+            RateLimitEvent.action == action,
+            RateLimitEvent.identifier == ident,
+            RateLimitEvent.created_at < cutoff,
+        ).delete(synchronize_session=False)
+        count = db.query(RateLimitEvent).filter(
+            RateLimitEvent.action == action,
+            RateLimitEvent.identifier == ident,
+            RateLimitEvent.created_at >= cutoff,
+        ).count()
+        if count >= max_attempts:
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Too many {action} attempts. Please wait a minute before trying again."
+            )
+        db.add(RateLimitEvent(action=action, identifier=ident, created_at=now))
+        db.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Rate limiter unavailable; allowing request")
+    finally:
+        db.close()

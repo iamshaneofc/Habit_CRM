@@ -31,6 +31,7 @@ def isolated_env():
         "POSTGRES_URL_NON_POOLING": "",
         "SUPABASE_URL": "",
         "SENTRY_DSN": "",
+        "RATE_LIMIT_DISABLED": "1",  # suites share one DB; suites that test the limiter re-enable it
     })
     return env
 
@@ -51,6 +52,7 @@ TEST_SUITES = [
     ("Step 18: 20-Point End-to-End User Journey", "tests/test_step18_e2e_journey.py"),
     ("Step 2 (v2): Production Config Hardening", "tests/test_step2_prod_config.py"),
     ("Step 3: Observability & Health", "tests/test_step3_observability.py"),
+    ("Step 4: Security (limits, lockout, revocation, CSRF)", "tests/test_step4_security.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),
@@ -61,7 +63,7 @@ def main():
     print("=" * 70)
     print("          HABIT CRM — PHASE 1 MASTER AUTOMATED TEST SUITE          ")
     print("=" * 70)
-    print(f"Executing {len(TEST_SUITES)} test suites...\n")
+    print(f"Executing {len(TEST_SUITES)} test suites (optionally filtered by argv substrings)...\n")
 
     if os.path.exists(TEST_DB):
         os.remove(TEST_DB)
@@ -69,7 +71,8 @@ def main():
     results = []
     any_failed = False
 
-    for name, script in TEST_SUITES:
+    selected = [(n, sc) for n, sc in TEST_SUITES if not sys.argv[1:] or any(a in sc for a in sys.argv[1:])]
+    for name, script in selected:
         suite_start = time.time()
         print(f"--> Running: {name} ({script})...", end=" ", flush=True)
         res = subprocess.run(
@@ -100,7 +103,7 @@ def main():
 
     print("-" * 70)
     passed_count = sum(1 for r in results if r[2] == "PASS")
-    print(f"Total Suites: {len(TEST_SUITES)} | Passed: {passed_count} | Failed: {len(TEST_SUITES) - passed_count}")
+    print(f"Total Suites: {len(selected)} | Passed: {passed_count} | Failed: {len(selected) - passed_count}")
     print(f"Total Execution Time: {total_time}s")
     print("=" * 70)
 

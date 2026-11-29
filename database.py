@@ -69,6 +69,46 @@ def check_and_stabilize_db():
         logger.error("Database connection failure: %s", err_msg)
         return False, err_msg
 
+def sync_missing_columns(bind) -> list:
+    """
+    Generic, idempotent schema catch-up: creates missing tables and adds any column that exists
+    in the SQLAlchemy models but not in the database. Accepts an Engine or a Connection.
+    New columns should be nullable or carry a server_default. Returns the list of added columns.
+    """
+    from sqlalchemy import inspect
+    from sqlalchemy.engine import Engine
+
+    if isinstance(bind, Engine):
+        with bind.begin() as conn:
+            return sync_missing_columns(conn)
+
+    conn = bind
+    Base.metadata.create_all(bind=conn)
+    insp = inspect(conn)
+    prep = conn.dialect.identifier_preparer
+    added = []
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        existing = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in existing:
+                continue
+            ddl = f"ALTER TABLE {prep.quote(table.name)} ADD COLUMN {prep.quote(col.name)} {col.type.compile(dialect=conn.dialect)}"
+            if col.server_default is not None:
+                raw = getattr(col.server_default.arg, "text", col.server_default.arg)
+                raw = str(raw)
+                is_literal = raw.lstrip("-").replace(".", "", 1).isdigit() or raw.upper() in ("TRUE", "FALSE", "NULL")
+                ddl += f" DEFAULT {raw if is_literal else repr(raw)}"
+                if not col.nullable:
+                    ddl += " NOT NULL"
+            conn.execute(text(ddl))
+            added.append(f"{table.name}.{col.name}")
+    if added:
+        logger.info("Schema sync added columns: %s", ", ".join(added))
+    return added
+
+
 def upgrade_schema(eng=None):
     """
     Safely adds any missing columns across SQLite or PostgreSQL tables
@@ -125,6 +165,7 @@ def upgrade_schema(eng=None):
                     dt_type = "TIMESTAMP" if is_postgres else "DATETIME"
                     conn.execute(text(f"ALTER TABLE habits ADD COLUMN archived_at {dt_type};"))
                 conn.commit()
+        sync_missing_columns(eng)
     except Exception as e:
         logger.warning(f"Schema upgrade check note: {e}")
 
