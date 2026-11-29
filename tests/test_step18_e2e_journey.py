@@ -226,9 +226,14 @@ def run_e2e_user_journey():
 
         # 18. Verify unauthorized requests are rejected
         client.cookies.clear()
+        # Signed-out visitors now get the public landing page (with sign-in / sign-up calls to action)
         unauth_dash = client.get("/", follow_redirects=False)
-        assert unauth_dash.status_code == 303, f"Expected 303 redirect, got {unauth_dash.status_code}"
-        assert unauth_dash.headers["location"] == "/login"
+        assert unauth_dash.status_code == 200, f"Expected landing page, got {unauth_dash.status_code}"
+        assert 'href="/register"' in unauth_dash.text and 'href="/login"' in unauth_dash.text
+        assert "Habit CRM" in unauth_dash.text and 'id="tracker-grid"' not in unauth_dash.text
+        # ... while private pages still redirect to sign-in
+        unauth_monthly = client.get("/monthly", follow_redirects=False)
+        assert unauth_monthly.status_code == 303 and unauth_monthly.headers["location"] == "/login"
         unauth_api = client.post("/api/habits", json={"name": "Hacked"})
         assert unauth_api.status_code == 401, f"Expected 401 Unauthorized for API, got {unauth_api.status_code}"
         print("[OK] Point 18: Verified unauthenticated requests strictly redirected/rejected (303/401).")

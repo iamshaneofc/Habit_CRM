@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
-from auth import get_current_user_optional
+from auth import get_current_user
 import services
 from schemas import NoteCreateRequest, NoteUpdateRequest
 
@@ -29,7 +29,7 @@ async def list_notes_api(
     pinned: Optional[bool] = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -79,7 +79,7 @@ async def list_notes_api(
 @router.post("/api/notes")
 async def create_note_api(
     data: NoteCreateRequest,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -109,7 +109,7 @@ async def create_note_api(
 async def get_notes_calendar_summary_api(
     year: Optional[int] = None,
     month: Optional[int] = None,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -122,7 +122,7 @@ async def get_notes_calendar_summary_api(
 @router.get("/api/notes/{note_id}")
 async def get_note_api(
     note_id: int,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -135,7 +135,7 @@ async def get_note_api(
 async def update_note_api(
     note_id: int,
     data: NoteUpdateRequest,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -165,7 +165,7 @@ async def update_note_api(
 @router.delete("/api/notes/{note_id}")
 async def delete_note_api(
     note_id: int,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -177,7 +177,7 @@ async def delete_note_api(
 @router.post("/api/notes/{note_id}/pin")
 async def toggle_pin_note_api(
     note_id: int,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None

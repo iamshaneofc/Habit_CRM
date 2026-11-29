@@ -585,3 +585,17 @@ def find_domain_by_name_or_id(query: str):
             return item
     return None
 
+
+# One-click starting points shown at the top of onboarding. Each references domain ids above.
+STARTER_PACKS = [
+    {"id": "healthy_basics", "name": "Healthy basics", "icon": "💪", "tagline": "Move, hydrate, sleep",
+     "domain_ids": ["health_walking", "health_hydration", "health_sleep", "health_workout"]},
+    {"id": "mind_and_study", "name": "Mind & study", "icon": "📚", "tagline": "Read, learn, reflect",
+     "domain_ids": ["grow_reading", "grow_learning", "grow_writing", "grow_journaling", "prod_deep_work"]},
+    {"id": "calm_balance", "name": "Calm & balance", "icon": "🧘", "tagline": "Slow down, recharge",
+     "domain_ids": ["grow_meditation", "grow_journaling", "health_yoga", "health_sleep", "prod_digital_disc"]},
+    {"id": "career_builder", "name": "Career builder", "icon": "🚀", "tagline": "Skills, network, focus",
+     "domain_ids": ["prof_career", "prof_communication", "grow_learning", "prod_deep_work", "prod_planning"]},
+    {"id": "developer_focus", "name": "Developer focus", "icon": "💻", "tagline": "Code, design, ship",
+     "domain_ids": ["tech_dsa", "tech_system_design", "tech_backend", "tech_devops", "prod_deep_work"]},
+]

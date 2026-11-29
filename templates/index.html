@@ -2912,8 +2912,14 @@ html[data-theme="light"] body {
                                 {% endfor %}
                             {% else %}
                                 <tr>
-                                    <td colspan="10" class="empty-table-msg">
-                                        No active habits tracked yet. Click "+ Add" above to start tracking.
+                                    <td colspan="10" class="empty-table-msg" id="empty-habits-state">
+                                        <div style="padding: 1.5rem 0.5rem; text-align: center;">
+                                            <div style="font-size: 2rem;" aria-hidden="true">🌱</div>
+                                            <strong style="display:block;font-size:1.05rem;color:#f1f5f9;margin:0.4rem 0 0.2rem;">No active habits tracked yet</strong>
+                                            <p style="margin:0 0 0.9rem;color:#94a3b8;font-size:0.85rem;">Start with a ready-made starter pack, or add your own first habit.</p>
+                                            <a href="/onboarding" class="btn btn-primary" style="text-decoration:none;margin-right:0.4rem;">⚡ Pick a starter pack</a>
+                                            <button type="button" class="btn btn-secondary" onclick="openHabitModal()">+ Add my own</button>
+                                        </div>
                                     </td>
                                 </tr>
                             {% endif %}

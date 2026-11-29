@@ -342,7 +342,7 @@
                 }
                 window.location.href = "/";
             } catch (err) {
-                errBox.textContent = err.message;
+                errBox.textContent = (err instanceof TypeError) ? "Can't reach the server. Check your connection and try again." : err.message;
                 errBox.style.display = "block";
                 demoBtn.disabled = false;
                 loginBtn.disabled = false;
@@ -373,7 +373,7 @@
                 }
                 window.location.href = "/";
             } catch (err) {
-                errBox.textContent = err.message;
+                errBox.textContent = (err instanceof TypeError) ? "Can't reach the server. Check your connection and try again." : err.message;
                 errBox.style.display = "block";
                 btn.disabled = false;
                 btn.textContent = "Sign In";

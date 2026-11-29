@@ -1,6 +1,5 @@
 """User settings, weekly goals, export and notifications API."""
 import timeutil
-from typing import Optional
 
 from fastapi import Depends, APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -8,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
-from auth import get_current_user, get_current_user_optional, check_rate_limit
+from auth import get_current_user, check_rate_limit
 import data_portability
 import services
 from schemas import SettingsUpdateRequest, WeeklyGoalsUpdateRequest
@@ -20,7 +19,7 @@ router = APIRouter()
 # ========================================================
 @router.get("/api/settings")
 async def get_settings_api(
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -30,7 +29,7 @@ async def get_settings_api(
 @router.put("/api/settings")
 async def update_settings_api(
     data: SettingsUpdateRequest,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -54,7 +53,7 @@ async def update_settings_api(
 
 @router.get("/api/settings/weekly-goals")
 async def get_weekly_goals_api(
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -64,7 +63,7 @@ async def get_weekly_goals_api(
 @router.put("/api/settings/weekly-goals")
 async def update_weekly_goals_api(
     data: WeeklyGoalsUpdateRequest,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
@@ -75,7 +74,7 @@ async def update_weekly_goals_api(
 @router.get("/api/settings/export")
 async def export_data_api(
     format: str = "json",
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Exports the user's data: `?format=json` (complete backup, default) or `?format=csv` (habit logs)."""
@@ -118,7 +117,7 @@ async def import_data_api(request: Request, current_user: User = Depends(get_cur
 
 @router.get("/api/notifications")
 async def get_notifications_api(
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None

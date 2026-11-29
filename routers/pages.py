@@ -14,7 +14,7 @@ from models import Habit, User
 from auth import get_current_user_optional, SESSION_COOKIE_NAME
 from seed_data import seed_default_habits
 import services
-from catalog import CATALOG_CATEGORIES, DOMAIN_CATALOG
+from catalog import CATALOG_CATEGORIES, DOMAIN_CATALOG, STARTER_PACKS
 from web import render_template
 
 router = APIRouter()
@@ -82,7 +82,8 @@ async def onboarding_page(
     return render_template(request, "onboarding.html", {
         "current_user": current_user,
         "categories": CATALOG_CATEGORIES,
-        "domains": DOMAIN_CATALOG
+        "domains": DOMAIN_CATALOG,
+        "packs": STARTER_PACKS
     })
 
 @router.get("/monthly", response_class=HTMLResponse)
@@ -144,7 +145,9 @@ async def notes_page(
     db: Session = Depends(get_db)
 ):
     """Dedicated Focus Notes & Reflection Page with date filtering and task domain tagging."""
-    user_id = current_user.id if current_user else None
+    if not current_user:
+        return RedirectResponse(url="/login", status_code=303)
+    user_id = current_user.id
     today = timeutil.today()
 
     parsed_date = None
@@ -191,7 +194,8 @@ async def dashboard_page(
     Requires authentication; redirects unauthenticated visitors to /login.
     """
     if not current_user:
-        return RedirectResponse(url="/login", status_code=303)
+        # Public landing page for visitors (signed-in users get their dashboard).
+        return render_template(request, "landing.html", {"base_url": os.getenv("APP_BASE_URL", "").strip().rstrip("/")})
 
     today = timeutil.today()
     target_dt = today
@@ -212,8 +216,10 @@ async def dashboard_page(
     current_month = target_dt.month
 
     # Auto-seed default habits for fresh user accounts
+    # Only brand-new accounts that never finished onboarding get starter data; users who removed all
+    # their habits on purpose see the empty state instead of having defaults re-created.
     user_habit_count = db.query(Habit).filter(Habit.user_id == current_user.id).count()
-    if user_habit_count == 0:
+    if user_habit_count == 0 and not current_user.onboarding_completed:
         seed_default_habits(db, force=False, seed_sample_logs=True, user_id=current_user.id)
 
     grid = services.get_weekly_grid(db, target_dt, user_id=current_user.id)

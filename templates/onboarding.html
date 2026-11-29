@@ -408,7 +408,15 @@
             cursor: not-allowed;
             transform: none;
         }
-    </style>
+    
+        .starter-packs { margin: 1rem 0 0.5rem; padding: 0.9rem 1rem; border: 1px dashed rgba(16,185,129,0.4); border-radius: 12px; background: rgba(16,185,129,0.05); }
+        .starter-packs-title { font-size: 0.82rem; font-weight: 700; color: #6ee7b7; margin-bottom: 0.6rem; }
+        .starter-packs-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+        .starter-pack { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 150px; padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); color: #e2e8f0; cursor: pointer; text-align: left; font: inherit; }
+        .starter-pack:hover, .starter-pack.active { border-color: #10b981; background: rgba(16,185,129,0.12); }
+        .starter-pack small { color: #94a3b8; font-size: 0.72rem; }
+        .starter-pack-icon { font-size: 1.2rem; }
+</style>
     {% include "_pwa_head.html" %}
 </head>
 <body class="onboarding-page">
@@ -488,6 +496,19 @@
                     <p class="ob-step-desc">Choose up to 10 core focus tracks that will form your weekly Monday-Sunday Habit CRM matrix.</p>
                 </div>
                 <div class="cat-counter-pill" id="selected-counter">Selected: 0 / 10</div>
+            </div>
+
+            <div class="starter-packs" id="starter-packs">
+                <div class="starter-packs-title">⚡ Quick start: pick a starter pack, then fine-tune below</div>
+                <div class="starter-packs-row">
+                    {% for p in packs %}
+                    <button type="button" class="starter-pack" data-pack-id="{{ p.id }}" onclick="applyStarterPack('{{ p.id }}')">
+                        <span class="starter-pack-icon" aria-hidden="true">{{ p.icon }}</span>
+                        <strong>{{ p.name }}</strong>
+                        <small>{{ p.tagline }}</small>
+                    </button>
+                    {% endfor %}
+                </div>
             </div>
 
             <div class="catalog-controls">
@@ -571,6 +592,7 @@
 
     <!-- Raw catalog JSON data for script access -->
     <script>
+        const STARTER_PACKS = {{ packs|tojson }};
         const FULL_CATALOG = {{ domains|tojson }};
         const CATALOG_MAP = {};
         FULL_CATALOG.forEach(d => { CATALOG_MAP[d.id] = d; });
@@ -623,6 +645,20 @@
             }
 
             updateCatalogCounter();
+        }
+
+        function applyStarterPack(packId) {
+            const pack = STARTER_PACKS.find(p => p.id === packId);
+            if (!pack) return;
+            // Clear the current selection, then select the pack's domains.
+            document.querySelectorAll(".domain-select-card.selected").forEach(card => toggleDomainCard(card));
+            pack.domain_ids.forEach(id => {
+                const card = document.querySelector(`.domain-select-card[data-domain-id="${id}"]`);
+                if (card && !card.classList.contains("selected")) toggleDomainCard(card);
+            });
+            document.querySelectorAll(".starter-pack").forEach(b => b.classList.toggle("active", b.getAttribute("data-pack-id") === packId));
+            const grid = document.getElementById("catalog-domain-grid");
+            if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
         function updateCatalogCounter() {

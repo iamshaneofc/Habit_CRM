@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ status_code }} — {{ title }} — Habit CRM</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="stylesheet" href="/static/css/style.css?v=20261107_v5">
+    <link rel="stylesheet" href="/static/css/auth.css">
+</head>
+<body class="dark-theme">
+    <div class="auth-container">
+        <div class="auth-card" style="text-align:center;">
+            <div class="auth-header">
+                <div class="auth-logo">{{ icon }}</div>
+                <h1 class="auth-title">{{ status_code }} <span>{{ title }}</span></h1>
+                <p class="auth-sub">{{ message }}</p>
+            </div>
+            <a class="btn btn-primary auth-btn" href="/" style="display:block;text-decoration:none;">Go to Habit CRM</a>
+            <div class="auth-footer">
+                {% if status_code >= 500 %}<a href="javascript:location.reload()">Try again</a> ·{% endif %}
+                <a href="/login">Sign in</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

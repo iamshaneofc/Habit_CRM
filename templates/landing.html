@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit CRM — Build habits that stick</title>
+    <meta name="description" content="A private, fast habit tracker with flexible schedules, streak freezes, insights, email reminders and offline support. Free to start - try the live demo in one click.">
+    {% if base_url %}<link rel="canonical" href="{{ base_url }}/">{% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Habit CRM — Build habits that stick">
+    <meta property="og:description" content="Track habits on your own schedule, protect your streaks, and see what's working. Free, private, works offline.">
+    {% if base_url %}<meta property="og:url" content="{{ base_url }}/">{% endif %}
+    <meta name="twitter:card" content="summary">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/landing.css">
+    {% include "_pwa_head.html" %}
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Habit CRM","applicationCategory":"LifestyleApplication","operatingSystem":"Web, Android, iOS (installable PWA)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"A private habit tracker with flexible schedules, streak freezes, insights and reminders."}
+    </script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="lp-nav">
+        <a class="lp-brand" href="/" aria-label="Habit CRM home"><span class="lp-bolt" aria-hidden="true">⚡</span> Habit<span>CRM</span></a>
+        <nav aria-label="Primary">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#faq">FAQ</a>
+            <a class="lp-btn lp-btn-ghost" href="/login">Sign in</a>
+            <a class="lp-btn lp-btn-primary" href="/register">Get started</a>
+        </nav>
+    </header>
+
+    <main id="main">
+        <section class="lp-hero">
+            <div class="lp-hero-copy">
+                <p class="lp-eyebrow">Habit tracking, minus the guilt</p>
+                <h1>Build habits that <em>actually stick</em>.</h1>
+                <p class="lp-lead">Track what matters on <strong>your</strong> schedule, protect your streaks when life happens, and see exactly what's working. Private, fast and free to start.</p>
+                <div class="lp-cta">
+                    <a class="lp-btn lp-btn-primary lp-btn-lg" href="/register">Create your free account</a>
+                    <a class="lp-btn lp-btn-outline lp-btn-lg" href="/demo-login">Try the live demo</a>
+                </div>
+                <ul class="lp-trust">
+                    <li>No credit card</li>
+                    <li>Export or delete your data anytime</li>
+                    <li>Works offline as an app</li>
+                </ul>
+            </div>
+
+            <div class="lp-hero-visual" aria-hidden="true">
+                <div class="lp-mock">
+                    <div class="lp-mock-head"><span>This week</span><strong>86%</strong></div>
+                    <div class="lp-mock-row"><span class="lp-dot" style="background:#10b981"></span><span class="lp-mock-name">Morning run</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip rest">·</span><span class="lp-chip on">✓</span><span class="lp-chip">&nbsp;</span><span class="lp-chip">&nbsp;</span><span class="lp-streak">🔥 12</span></div>
+                    <div class="lp-mock-row"><span class="lp-dot" style="background:#38bdf8"></span><span class="lp-mock-name">Read 20 pages</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip">&nbsp;</span><span class="lp-chip">&nbsp;</span><span class="lp-streak">🔥 31</span></div>
+                    <div class="lp-mock-row"><span class="lp-dot" style="background:#a78bfa"></span><span class="lp-mock-name">Meditate</span><span class="lp-chip on">✓</span><span class="lp-chip freeze">❄</span><span class="lp-chip on">✓</span><span class="lp-chip on">✓</span><span class="lp-chip">&nbsp;</span><span class="lp-chip">&nbsp;</span><span class="lp-chip">&nbsp;</span><span class="lp-streak">🔥 8</span></div>
+                    <div class="lp-mock-foot">❄ A frozen day keeps your streak safe</div>
+                </div>
+            </div>
+        </section>
+
+        <section id="features" class="lp-section">
+            <h2>Everything you need, nothing you don't</h2>
+            <p class="lp-sub">Built for real life: busy weeks, rest days and the occasional missed day.</p>
+            <div class="lp-grid">
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">🗓️</div><h3>Flexible schedules</h3><p>Every day, specific weekdays, or "3 times a week". Rest days never break your streak.</p></article>
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">❄️</div><h3>Streak freezes</h3><p>Sick or travelling? Freeze a day and keep the streak you worked for.</p></article>
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">📈</div><h3>Insights that help</h3><p>See your strongest and toughest days, the habits that need attention, and how this week compares.</p></article>
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">📧</div><h3>Gentle reminders</h3><p>One email at the time you choose - only if something is still open - plus an optional Monday recap.</p></article>
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">📱</div><h3>Installable &amp; offline</h3><p>Add it to your home screen. Check-ins made offline sync automatically when you're back online.</p></article>
+                <article class="lp-card"><div class="lp-icon" aria-hidden="true">🔒</div><h3>Private by design</h3><p>No ads, no trackers. Export everything as JSON or CSV, or delete your account with one confirmation.</p></article>
+            </div>
+        </section>
+
+        <section id="how" class="lp-section lp-alt">
+            <h2>Up and running in a minute</h2>
+            <ol class="lp-steps">
+                <li><span class="lp-step-n">1</span><h3>Pick a starter pack</h3><p>Choose from ready-made sets for fitness, study, calm or career - or pick from 44 focus areas.</p></li>
+                <li><span class="lp-step-n">2</span><h3>Log in seconds</h3><p>Tap a day to record it. Your streaks, weekly progress and charts update instantly.</p></li>
+                <li><span class="lp-step-n">3</span><h3>Learn what works</h3><p>Weekly insights show where you're strong and where to adjust, so progress compounds.</p></li>
+            </ol>
+            <p class="lp-center"><a class="lp-btn lp-btn-primary lp-btn-lg" href="/register">Start free</a></p>
+        </section>
+
+        <section id="faq" class="lp-section">
+            <h2>Questions</h2>
+            <div class="lp-faq">
+                <details><summary>Is it really free?</summary><p>Yes - creating an account and tracking habits is free.</p></details>
+                <details><summary>What happens to my data?</summary><p>It's yours. We don't sell it or show ads. You can download everything (JSON or CSV) or permanently delete your account from Settings. See the <a href="/privacy">Privacy Policy</a>.</p></details>
+                <details><summary>Can I use it on my phone?</summary><p>Yes. Open the site in your phone's browser and choose "Install" or "Add to Home Screen". It works offline for check-ins.</p></details>
+                <details><summary>What if I miss a day?</summary><p>Use a streak freeze for planned breaks, or set a schedule that matches your week (for example weekdays only).</p></details>
+                <details><summary>Can I try it without signing up?</summary><p>Of course - <a href="/demo-login">open the live demo</a> with sample data.</p></details>
+            </div>
+        </section>
+
+        <section class="lp-final">
+            <h2>Your best streak starts today.</h2>
+            <a class="lp-btn lp-btn-primary lp-btn-lg" href="/register">Create your free account</a>
+        </section>
+    </main>
+
+    <footer class="lp-footer">
+        <span>© Habit CRM</span>
+        <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/login">Sign in</a></nav>
+    </footer>
+</body>
+</html>

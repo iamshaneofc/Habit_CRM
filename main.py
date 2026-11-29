@@ -123,12 +123,46 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         return JSONResponse(status_code=422, content={"detail": message})
     return await request_validation_exception_handler(request, exc)
 
+# Friendly HTML error pages for browsers; JSON for API clients and tools.
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.exception_handlers import http_exception_handler
+
+ERROR_PAGES = {
+    401: ("🔑", "Sign in required", "Please sign in to continue."),
+    403: ("🚫", "Access denied", "You don't have permission to view this page."),
+    404: ("🧭", "Page not found", "The page you're looking for doesn't exist or has moved."),
+    429: ("⏳", "Slow down", "Too many requests. Please wait a moment and try again."),
+    500: ("🛠️", "Something went wrong", "We hit an unexpected problem and logged it. Please try again in a moment."),
+    503: ("🔧", "Temporarily unavailable", "The service is busy or restarting. Please try again shortly."),
+}
+
+
+def wants_html(request: Request) -> bool:
+    """Browser page navigations only - never API calls, so JS clients keep getting JSON."""
+    return (request.method == "GET" and not request.url.path.startswith("/api/")
+            and "text/html" in request.headers.get("accept", ""))
+
+
+def error_page(request: Request, status_code: int):
+    icon, title, message = ERROR_PAGES.get(status_code, ("⚠️", "Error", "Something unexpected happened."))
+    return render_template(request, "error.html", {"status_code": status_code, "icon": icon, "title": title, "message": message},
+                           status_code=status_code)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException):
+    if wants_html(request) and exc.status_code in ERROR_PAGES:
+        return error_page(request, exc.status_code)
+    return await http_exception_handler(request, exc)
+
 # Global exception handler: full diagnostics in development, generic message in production.
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     import traceback
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     if config.is_production():
+        if wants_html(request):
+            return error_page(request, 500)
         return JSONResponse(status_code=500, content={"error": "Internal server error"})
     return JSONResponse(
         status_code=500,
@@ -139,14 +173,14 @@ async def global_exception_handler(request: Request, exc: Exception):
         }
     )
 
-from web import STATIC_DIR
-from routers import health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api
+from web import STATIC_DIR, render_template
+from routers import health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo
 
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Route order matters only within a router; the routers themselves have disjoint paths.
-for _module in (health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api):
+for _module in (health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo):
     app.include_router(_module.router)
 
 if __name__ == "__main__":
