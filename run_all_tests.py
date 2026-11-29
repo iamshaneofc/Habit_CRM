@@ -25,6 +25,10 @@ TEST_SUITES = [
     ("Step 16: Alembic Migrations on Fresh DB", "tests/test_step16_migrations.py"),
     ("Step 17: Performance & Query Optimization", "tests/test_step17_performance.py"),
     ("Step 18: 20-Point End-to-End User Journey", "tests/test_step18_e2e_journey.py"),
+    ("Notes API", "tests/test_notes_api.py"),
+    ("Settings & Notifications API", "tests/test_settings_api.py"),
+    ("Focus OS Features", "tests/test_focus_os_features.py"),
+    ("V2 Features", "tests/test_v2_features.py"),
 ]
 
 def main():
@@ -74,7 +78,7 @@ def main():
     if any_failed:
         sys.exit(1)
     else:
-        print("\nAll 12 test suites passed successfully! Regression coverage confirmed.\n")
+        print("\nAll test suites passed successfully! Regression coverage confirmed.\n")
         sys.exit(0)
 
 if __name__ == "__main__":

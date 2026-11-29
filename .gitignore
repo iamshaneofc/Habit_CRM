@@ -39,3 +39,8 @@ htmlcov/
 # Scratch files & temporary downloads
 README (*).md
 gemini-code-*.js
+
+# Unrelated personal documents
+img/*.pdf
+.env.*
+!.env.example

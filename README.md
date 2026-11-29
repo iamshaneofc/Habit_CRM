@@ -89,7 +89,7 @@ Habit_CRM/
 ├── models.py                   # Relational ORM models (User, Habit, HabitLog)
 ├── services.py                 # Monday-Sunday date logic, streak algorithms, metrics
 ├── seed_data.py                # User-specific default 10 foundational habits seeder
-├── test_rds_connection.py      # Network, DNS, and database connectivity diagnostic tool
+├── scripts/check_db_connection.py # Network, DNS, and database connectivity diagnostic tool
 ├── run_all_tests.py            # Consolidated master automated test runner
 ├── requirements.txt            # Python dependencies
 ├── alembic.ini                 # Alembic configuration file
@@ -262,7 +262,7 @@ To connect Habit CRM to an **Amazon Web Services (AWS) RDS** PostgreSQL or MySQL
 ### 1. Test Network & Firewall Connectivity
 Run the built-in diagnostic tool to test DNS resolution, port reachability, and authentication before starting the server:
 ```bash
-python test_rds_connection.py
+python scripts/check_db_connection.py
 ```
 
 ### 2. Common Security Group Configuration
