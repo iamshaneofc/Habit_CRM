@@ -1,2 +1,3 @@
-# Extra packages needed only to run the test suite / helper scripts
-Pillow>=10.0.0   # PWA icon tests and scripts/generate_icons.py
+# Extra packages needed only to run the test suite / helper scripts (install with requirements.txt)
+httpx==0.28.1        # required by starlette.testclient (FastAPI TestClient)
+Pillow==12.3.0       # PWA icon tests and scripts/generate_icons.py

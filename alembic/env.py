@@ -50,6 +50,10 @@ def run_migrations_online() -> None:
 
     # 2. Check if a custom sqlalchemy.url was specified in config
     custom_url = config.get_main_option("sqlalchemy.url")
+    # alembic.ini ships the placeholder "driver://user:pass@localhost/dbname": ignore it and use the
+    # application's configured database (DATABASE_URL / DB_TYPE) unless a real URL is passed in.
+    if custom_url and custom_url.startswith("driver://"):
+        custom_url = None
     if custom_url and not custom_url.endswith("habits.db"):
         from sqlalchemy import create_engine
         connectable = create_engine(custom_url)

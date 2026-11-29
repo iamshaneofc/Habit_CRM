@@ -1,16 +1,19 @@
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-sqlalchemy>=2.0.0
-pydantic>=2.0.0
-pydantic-settings>=2.0.0
-python-dotenv>=1.0.0
-jinja2>=3.1.0
-psycopg2-binary>=2.9.9
-pymysql>=1.1.0
-requests>=2.31.0
-alembic>=1.13.0
-bcrypt>=4.0.0
-pyjwt>=2.8.0
-sentry-sdk>=2.0.0
-
-tzdata>=2024.1
+# Runtime dependencies - pinned to the exact versions the automated test-suite passes on.
+# Unpinned ranges let a fresh install (CI, Render) silently pick up breaking major releases
+# (e.g. Starlette 1.x, SQLAlchemy 2.1). Upgrade deliberately: bump, run `python run_all_tests.py`, commit.
+fastapi==0.135.1
+starlette==0.52.1
+uvicorn[standard]==0.41.0
+sqlalchemy==2.0.49
+alembic==1.20.0
+pydantic==2.14.4
+pydantic-settings==2.14.0
+python-dotenv==1.2.2
+jinja2==3.1.6
+psycopg2-binary==2.9.11
+pymysql==1.2.3
+requests==2.32.5
+bcrypt==5.0.0
+pyjwt==2.13.0
+sentry-sdk==2.63.0
+tzdata==2025.3
