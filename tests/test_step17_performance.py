@@ -43,6 +43,10 @@ def test_query_count_elimination_of_n_plus_one():
                 db.add(h)
             db.commit()
 
+        # Capture the id up-front: commits above expire `user`, and reading user.id
+        # inside the counted block would add a reload query unrelated to N+1.
+        user_id = user.id
+
         # Track query count during get_weekly_grid
         query_count = 0
         def count_queries(conn, cursor, statement, parameters, context, executemany):
@@ -52,7 +56,7 @@ def test_query_count_elimination_of_n_plus_one():
         event.listen(database.engine, "before_cursor_execute", count_queries)
         try:
             start_time = time.time()
-            grid = services.get_weekly_grid(db, date.today(), user_id=user.id)
+            grid = services.get_weekly_grid(db, date.today(), user_id=user_id)
             duration_ms = (time.time() - start_time) * 1000
             
             # Should be exactly 3 queries: (1) fetch habits, (2) fetch weekly logs, (3) fetch completed streak logs

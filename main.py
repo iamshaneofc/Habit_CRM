@@ -25,6 +25,9 @@ from seed_data import seed_default_habits
 import services
 from catalog import CATALOG_CATEGORIES, DOMAIN_CATALOG
 
+from observability import setup_logging, init_sentry, RequestLoggingMiddleware
+setup_logging()
+init_sentry()
 logger = logging.getLogger("habit_crm")
 
 # Setup database on startup
@@ -74,7 +77,7 @@ app = FastAPI(
     description="Python Habit Tracker with AWS RDS support, interactive weekly Monday-Sunday tracking and analytics",
     version="1.0.0",
     lifespan=lifespan,
-    middleware=[Middleware(VercelPathNormalizer)]
+    middleware=[Middleware(VercelPathNormalizer), Middleware(RequestLoggingMiddleware)]
 )
 
 # CORS Middleware (Supports Vercel / external frontends connecting to Render)
@@ -242,10 +245,22 @@ class WeeklyGoalsUpdateRequest(BaseModel):
 # ========================================================
 # Web Pages
 # ========================================================
+@app.get("/health/live")
+async def health_live():
+    """Liveness probe: the process is up (no dependencies checked)."""
+    return {"status": "alive"}
+
 @app.get("/health")
 async def health_check():
-    """Health check endpoint for platform monitoring."""
-    return {"status": "healthy", "service": "Focus OS", "version": "1.0.0"}
+    """Readiness probe: verifies the database is reachable. Returns 503 if it is not."""
+    from sqlalchemy import text
+    try:
+        with database.engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        logger.exception("Health check: database unreachable")
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "database": "unreachable"})
+    return {"status": "healthy", "service": "Focus OS", "version": app.version, "database": "ok"}
 
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request, current_user: Optional[User] = Depends(get_current_user_optional)):

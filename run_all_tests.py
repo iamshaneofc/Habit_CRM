@@ -6,9 +6,33 @@ tests across all 12 test suites.
 Usage:
     python run_all_tests.py
 """
+import os
 import sys
 import subprocess
 import time
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+TEST_DB = os.path.join(ROOT, "tests", "_runner_test.db")
+
+
+def isolated_env():
+    """Environment that forces every suite onto a throw-away SQLite DB.
+
+    Prevents tests from ever touching a real/remote database configured in .env
+    (python-dotenv never overrides variables that are already set, even to "").
+    """
+    env = dict(os.environ)
+    env.update({
+        "APP_ENV": "development",
+        "DB_TYPE": "sqlite",
+        "SQLITE_DB_PATH": TEST_DB,
+        "DATABASE_URL": "",
+        "POSTGRES_URL": "",
+        "POSTGRES_URL_NON_POOLING": "",
+        "SUPABASE_URL": "",
+        "SENTRY_DSN": "",
+    })
+    return env
 
 TEST_SUITES = [
     ("Step 6: Dates & Weekly Boundaries", "tests/test_step6_dates.py"),
@@ -26,6 +50,7 @@ TEST_SUITES = [
     ("Step 17: Performance & Query Optimization", "tests/test_step17_performance.py"),
     ("Step 18: 20-Point End-to-End User Journey", "tests/test_step18_e2e_journey.py"),
     ("Step 2 (v2): Production Config Hardening", "tests/test_step2_prod_config.py"),
+    ("Step 3: Observability & Health", "tests/test_step3_observability.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),
@@ -38,6 +63,8 @@ def main():
     print("=" * 70)
     print(f"Executing {len(TEST_SUITES)} test suites...\n")
 
+    if os.path.exists(TEST_DB):
+        os.remove(TEST_DB)
     start_total = time.time()
     results = []
     any_failed = False
@@ -48,7 +75,8 @@ def main():
         res = subprocess.run(
             [sys.executable, script],
             capture_output=True,
-            text=True
+            text=True,
+            env=isolated_env(),
         )
         elapsed = round(time.time() - suite_start, 2)
         if res.returncode == 0:
