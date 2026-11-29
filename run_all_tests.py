@@ -25,6 +25,7 @@ TEST_SUITES = [
     ("Step 16: Alembic Migrations on Fresh DB", "tests/test_step16_migrations.py"),
     ("Step 17: Performance & Query Optimization", "tests/test_step17_performance.py"),
     ("Step 18: 20-Point End-to-End User Journey", "tests/test_step18_e2e_journey.py"),
+    ("Step 2 (v2): Production Config Hardening", "tests/test_step2_prod_config.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),

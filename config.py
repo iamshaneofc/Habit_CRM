@@ -9,7 +9,12 @@ class DatabaseConfig:
     APP_ENV: str = os.getenv("APP_ENV", "development").lower()
     APP_PORT: int = int(os.getenv("APP_PORT", "8000"))
     APP_HOST: str = os.getenv("APP_HOST", "127.0.0.1")
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "habit-crm-insecure-dev-key-change-in-prod")
+    INSECURE_DEFAULT_SECRET: str = "habit-crm-insecure-dev-key-change-in-prod"
+    SECRET_KEY: str = os.getenv("SECRET_KEY") or INSECURE_DEFAULT_SECRET
+
+    # Comma-separated list of origins allowed to call the API cross-origin (with cookies).
+    # Empty (default) means same-origin only, which is what the bundled UI needs.
+    CORS_ORIGINS: list = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 
     # DB selection: 'sqlite' | 'postgres' | 'mysql'
     DB_TYPE: str = os.getenv("DB_TYPE", "sqlite").lower()
@@ -33,6 +38,21 @@ class DatabaseConfig:
     @classmethod
     def is_production(cls) -> bool:
         return cls.APP_ENV == "production"
+
+    @classmethod
+    def validate_production(cls) -> None:
+        """Fail fast on unsafe production configuration (no-op outside production)."""
+        if not cls.is_production():
+            return
+        if cls.SECRET_KEY == cls.INSECURE_DEFAULT_SECRET or len(cls.SECRET_KEY) < 32:
+            raise RuntimeError(
+                "Refusing to start: APP_ENV=production requires SECRET_KEY to be set to a "
+                "random value of at least 32 characters (generate one with: python -c "
+                "'import secrets; print(secrets.token_urlsafe(48))'). "
+                "The default key would let anyone forge login tokens."
+            )
+        if "*" in cls.CORS_ORIGINS:
+            raise RuntimeError("Refusing to start: CORS_ORIGINS must not contain '*' when cookies are used.")
 
     @classmethod
     def get_port(cls) -> int:

@@ -13,7 +13,9 @@ import re
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+import logging
 from config import config
+config.validate_production()
 import database
 from database import Base, get_db, check_and_stabilize_db
 from models import Habit, HabitLog, User, Note
@@ -23,6 +25,8 @@ from seed_data import seed_default_habits
 import services
 from catalog import CATALOG_CATEGORIES, DOMAIN_CATALOG
 
+logger = logging.getLogger("habit_crm")
+
 # Setup database on startup
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,7 +34,7 @@ async def lifespan(app: FastAPI):
     try:
         ok, status = check_and_stabilize_db()
         if not ok:
-            print(f"[WARNING] Database connection failed on startup: {status}")
+            logger.warning("Database connection failed on startup: %s", status)
         else:
             try:
                 # Ensure tables exist
@@ -42,9 +46,9 @@ async def lifespan(app: FastAPI):
                 finally:
                     db.close()
             except Exception as e:
-                print(f"[ERROR] Database initialization failed: {e}")
+                logger.exception("Database initialization failed: %s", e)
     except Exception as e:
-        print(f"[ERROR] Lifespan database setup encountered an error: {e}")
+        logger.exception("Lifespan database setup encountered an error: %s", e)
     yield
 
 from starlette.middleware import Middleware
@@ -74,9 +78,10 @@ app = FastAPI(
 )
 
 # CORS Middleware (Supports Vercel / external frontends connecting to Render)
+# Only explicitly configured origins (CORS_ORIGINS env) may make credentialed cross-origin calls.
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://.*",
+    allow_origins=config.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -92,10 +97,13 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
-# Diagnostic Exception Handler to expose runtime errors cleanly on Vercel
+# Global exception handler: full diagnostics in development, generic message in production.
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     import traceback
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    if config.is_production():
+        return JSONResponse(status_code=500, content={"error": "Internal server error"})
     return JSONResponse(
         status_code=500,
         content={
