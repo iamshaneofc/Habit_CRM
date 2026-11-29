@@ -7,7 +7,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 
 import logging
 from config import config
@@ -111,6 +111,9 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # Dynamic, per-user responses must not be reused by shared caches without revalidation.
+    if "cache-control" not in response.headers and not request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "private, no-cache"
     return response
 
 # Auth forms show `detail` directly, so give them a readable string instead of pydantic's error list.
@@ -173,13 +176,16 @@ async def global_exception_handler(request: Request, exc: Exception):
         }
     )
 
-from web import STATIC_DIR, render_template
+from web import STATIC_DIR, CachedStaticFiles, render_template
 from routers import health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo, oauth
 
 if os.path.exists(STATIC_DIR):
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    app.mount("/static", CachedStaticFiles(directory=STATIC_DIR), name="static")
 
 # Route order matters only within a router; the routers themselves have disjoint paths.
+# Added last so it is the outermost middleware: compresses HTML/JSON/CSS/JS (pages are 100s of KB of text).
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
 for _module in (health, pages, auth_api, account, habits, onboarding, notes, settings, reminders_api, pwa, insights_api, seo, oauth):
     app.include_router(_module.router)
 

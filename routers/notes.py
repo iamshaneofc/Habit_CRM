@@ -3,7 +3,7 @@ import timeutil
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import Depends, HTTPException, APIRouter, Query
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -27,8 +27,8 @@ async def list_notes_api(
     category: Optional[str] = None,
     search: Optional[str] = None,
     pinned: Optional[bool] = None,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -65,13 +65,18 @@ async def list_notes_api(
         category=category,
         search=search,
         is_pinned=pinned,
-        limit=limit,
+        limit=limit + 1,          # fetch one extra row to know whether another page exists
         offset=offset
     )
+    has_more = len(notes) > limit
+    notes = notes[:limit]
     meta = services.get_notes_tags_and_categories(db, user_id=user_id)
     return {
         "notes": [n.to_dict() for n in notes],
         "total": len(notes),
+        "limit": limit,
+        "offset": offset,
+        "has_more": has_more,
         "available_tags": meta["tags"],
         "available_categories": meta["categories"]
     }

@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261107_v5">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
     <style>
 /* ========================================================
    FOCUS OS - EXECUTIVE TERMINAL ULTRA-COMPACT DASHBOARD
@@ -3330,6 +3330,6 @@ html[data-theme="light"] body {
         window.USER_TZ = {{ (current_user.timezone if current_user else none) | tojson }};
         window.USER_IS_DEMO = {{ (current_user.email == 'demo@habitcrm.com') | tojson if current_user else 'true' }};
     </script>
-    <script src="/static/js/app.js"></script>
+    <script src="{{ asset('js/app.js') }}"></script>
 </body>
 </html>

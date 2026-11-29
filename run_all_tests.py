@@ -64,6 +64,7 @@ TEST_SUITES = [
     ("Step 12: Insights & Weekly Summary", "tests/test_step12_insights.py"),
     ("Step 13: Landing, Starter Packs, Empty/Error States", "tests/test_step13_landing_onboarding.py"),
     ("Step 14: Google Sign-in", "tests/test_step14_google_login.py"),
+    ("Step 15: Delivery Performance (gzip, caching, indexes)", "tests/test_perf_delivery.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),

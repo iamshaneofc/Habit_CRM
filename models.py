@@ -94,6 +94,10 @@ class Habit(Base):
     weekly_target = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=utc_now)
 
+    __table_args__ = (
+        Index("ix_habits_user_active", "user_id", "is_active"),
+    )
+
     # Relationships
     user = relationship("User", back_populates="habits")
     logs = relationship("HabitLog", back_populates="habit", cascade="all, delete-orphan", order_by="HabitLog.date")
@@ -147,6 +151,7 @@ class HabitLog(Base):
 
     __table_args__ = (
         UniqueConstraint('habit_id', 'date', name='uq_habit_date'),
+        Index("ix_habit_logs_user_date", "user_id", "date"),
     )
 
     def to_dict(self):
@@ -174,6 +179,10 @@ class Note(Base):
     is_pinned = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (
+        Index("ix_notes_user_date", "user_id", "date"),
+    )
 
     # Relationships
     user = relationship("User", back_populates="notes")

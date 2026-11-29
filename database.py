@@ -109,7 +109,26 @@ def sync_missing_columns(bind) -> list:
             added.append(f"{table.name}.{col.name}")
     if added:
         logger.info("Schema sync added columns: %s", ", ".join(added))
+    ensure_indexes(conn)
     return added
+
+
+def ensure_indexes(conn) -> list:
+    """create_all() never adds indexes to tables that already exist; create any that are missing."""
+    from sqlalchemy import inspect
+    insp = inspect(conn)
+    created = []
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        present = {ix["name"] for ix in insp.get_indexes(table.name)}
+        for index in table.indexes:
+            if index.name not in present:
+                index.create(bind=conn)
+                created.append(index.name)
+    if created:
+        logger.info("Schema sync created indexes: %s", ", ".join(created))
+    return created
 
 
 def upgrade_schema(eng=None):

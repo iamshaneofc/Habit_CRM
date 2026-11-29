@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
     <!-- Chart.js 4.4 -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <link rel="stylesheet" href="/static/css/style.css?v=20261108_v6">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
     <script>
         (function() {
             var t = localStorage.getItem('focus_os_theme') || 'dark';
@@ -801,6 +801,6 @@
     </script>
     <!-- Toast Notification Container -->
     <div id="toast" class="toast"></div>
-    <script src="/static/js/app.js"></script>
+    <script src="{{ asset('js/app.js') }}"></script>
 </body>
 </html>
