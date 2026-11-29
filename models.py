@@ -186,3 +186,16 @@ class RateLimitEvent(Base):
     __table_args__ = (
         Index("ix_rate_limit_lookup", "action", "identifier", "created_at"),
     )
+
+
+class AuthToken(Base):
+    """Single-use, expiring token for password reset / email verification (stored hashed)."""
+    __tablename__ = "auth_tokens"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    purpose = Column(String(30), nullable=False)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

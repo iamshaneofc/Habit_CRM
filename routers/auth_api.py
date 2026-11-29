@@ -1,5 +1,7 @@
 """Authentication API: register, login, logout, sessions, demo account."""
-from fastapi import Depends, Request, HTTPException, APIRouter
+from datetime import timedelta
+
+from fastapi import BackgroundTasks, Depends, Request, HTTPException, APIRouter
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -10,7 +12,9 @@ from models import User
 import auth
 from auth import get_current_user, SESSION_COOKIE_NAME, check_rate_limit
 from seed_data import seed_default_habits
-from schemas import LoginRequest, RegisterRequest
+import auth_tokens
+import email_service
+from schemas import LoginRequest, RegisterRequest, ForgotPasswordRequest, ResetPasswordRequest
 
 router = APIRouter()
 
@@ -199,3 +203,60 @@ async def reset_demo_api(current_user: User = Depends(get_current_user), db: Ses
     from seed_data import ensure_demo_user_seeded
     ensure_demo_user_seeded(db, force_refresh_logs=True)
     return JSONResponse({"success": True, "message": "Demo data reset successfully to pristine state."})
+
+# ========================================================
+# Password reset
+# ========================================================
+RESET_TOKEN_TTL = timedelta(minutes=30)
+GENERIC_FORGOT_MESSAGE = "If an account exists for that email, a password reset link has been sent."
+DEMO_EMAIL = "demo@habitcrm.com"
+
+def _send_reset_email(to: str, link: str) -> None:
+    email_service.send_password_reset_email(to, link, int(RESET_TOKEN_TTL.total_seconds() // 60))
+
+@router.post("/api/auth/forgot-password")
+async def forgot_password_api(request: Request, payload: ForgotPasswordRequest,
+                              background: BackgroundTasks, db: Session = Depends(get_db)):
+    """
+    Emails a single-use reset link. Always answers with the same message so the endpoint cannot be
+    used to discover which emails are registered. Limited per IP and per target address.
+    """
+    clean_email = payload.email.lower().strip()
+    check_rate_limit(request, action="forgot_password", max_attempts=5, window_seconds=60)
+    check_rate_limit(request, action="forgot_password_email", max_attempts=3, window_seconds=3600,
+                     identifier=clean_email)
+
+    user = db.query(User).filter(User.email == clean_email, User.is_active == True).first()  # noqa: E712
+    if user and user.email != DEMO_EMAIL:
+        raw = auth_tokens.create_token(db, user, auth_tokens.PURPOSE_RESET, RESET_TOKEN_TTL)
+        try:
+            link = f"{email_service.get_base_url(request)}/reset-password?token={raw}"
+            background.add_task(_send_reset_email, user.email, link)
+        except RuntimeError:
+            # Misconfiguration (no APP_BASE_URL in production): log it, keep the response generic.
+            import logging
+            logging.getLogger("habit_crm").error("Password reset requested but APP_BASE_URL is not configured")
+    return {"success": True, "message": GENERIC_FORGOT_MESSAGE}
+
+@router.post("/api/auth/reset-password")
+async def reset_password_api(request: Request, payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Sets a new password using a valid reset token, and signs out every existing session."""
+    check_rate_limit(request, action="reset_password", max_attempts=10, window_seconds=60)
+    invalid_link = HTTPException(status_code=400, detail="This reset link is invalid or has expired. Please request a new one.")
+    candidate = auth_tokens.peek_token(db, payload.token, auth_tokens.PURPOSE_RESET)
+    if candidate is None:
+        raise invalid_link
+    # Validate the password before consuming the token, so a weak-password typo does not burn the link.
+    problem = auth.validate_password_strength(payload.new_password, candidate.email)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    user = auth_tokens.consume_token(db, payload.token, auth_tokens.PURPOSE_RESET)
+    if user is None:
+        raise invalid_link
+
+    user.hashed_password = auth.hash_password(payload.new_password)
+    user.token_version = int(user.token_version or 0) + 1
+    user.failed_login_count = 0
+    user.locked_until = None
+    db.commit()
+    return {"success": True, "message": "Password updated. You can now sign in with your new password."}

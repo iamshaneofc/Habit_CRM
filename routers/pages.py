@@ -29,6 +29,14 @@ async def register_page(request: Request, current_user: Optional[User] = Depends
         return RedirectResponse(url="/", status_code=303)
     return render_template(request, "register.html")
 
+@router.get("/forgot-password", response_class=HTMLResponse)
+async def forgot_password_page(request: Request):
+    return render_template(request, "forgot_password.html")
+
+@router.get("/reset-password", response_class=HTMLResponse)
+async def reset_password_page(request: Request):
+    return render_template(request, "reset_password.html")
+
 @router.get("/logout")
 async def logout_redirect():
     response = RedirectResponse(url="/login", status_code=303)

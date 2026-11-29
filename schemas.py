@@ -112,3 +112,12 @@ class SettingsUpdateRequest(BaseModel):
 class WeeklyGoalsUpdateRequest(BaseModel):
     goals: Optional[List[Any]] = None
     weekly_goals: Optional[List[Any]] = None
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=1, max_length=200)
+    new_password: str = Field(..., min_length=1, max_length=256)
