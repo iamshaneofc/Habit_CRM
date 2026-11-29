@@ -1051,6 +1051,7 @@ def get_user_settings(db: Session, user_id: Optional[int]) -> dict:
         "notifications_enabled": bool(getattr(user, "notifications_enabled", True)),
         "reminders_enabled": bool(getattr(user, "reminders_enabled", False)),
         "reminder_time": getattr(user, "reminder_time", None) or "20:00",
+        "weekly_summary_enabled": bool(getattr(user, "weekly_summary_enabled", False)),
         "email_verified": bool(getattr(user, "email_verified", False)),
         "weekly_goals": goals,
         "tracking_start_date": user.tracking_start_date.isoformat() if user and user.tracking_start_date else None
@@ -1068,7 +1069,8 @@ def update_user_settings(
     notifications_enabled: Optional[bool] = None,
     weekly_goals: Optional[List[str]] = None,
     reminders_enabled: Optional[bool] = None,
-    reminder_time: Optional[str] = None
+    reminder_time: Optional[str] = None,
+    weekly_summary_enabled: Optional[bool] = None
 ) -> dict:
     """Updates user preferences and profile settings."""
     user = None
@@ -1096,6 +1098,8 @@ def update_user_settings(
             user.reminders_enabled = bool(reminders_enabled)
         if reminder_time is not None:
             user.reminder_time = reminder_time
+        if weekly_summary_enabled is not None:
+            user.weekly_summary_enabled = bool(weekly_summary_enabled)
         if weekly_goals is not None:
             import json
             cleaned = [str(g).strip() for g in weekly_goals if str(g).strip()][:5]

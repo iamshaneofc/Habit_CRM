@@ -32,6 +32,9 @@ class User(Base):
     reminders_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
     reminder_time = Column(String(5), nullable=False, default="20:00", server_default="20:00")
     last_reminder_date = Column(Date, nullable=True)
+    # Monday-morning summary of last week (requires a verified email); last_summary_week = Monday already summarised
+    weekly_summary_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
+    last_summary_week = Column(Date, nullable=True)
     token_version = Column(Integer, nullable=False, default=0, server_default="0")
     # Security: temporary account lockout after repeated failed logins (naive UTC)
     failed_login_count = Column(Integer, nullable=False, default=0, server_default="0")
@@ -62,6 +65,7 @@ class User(Base):
             "email_verified": bool(self.email_verified),
             "reminders_enabled": bool(self.reminders_enabled),
             "reminder_time": self.reminder_time or "20:00",
+            "weekly_summary_enabled": bool(self.weekly_summary_enabled),
             "created_at": self.created_at.isoformat() if self.created_at else None
         }
 

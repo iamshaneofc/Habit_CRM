@@ -1478,6 +1478,11 @@ async function openSettingsModal() {
                     remToggle.disabled = !s.email_verified;
                 }
                 if (remTime) remTime.value = s.reminder_time || "20:00";
+                const sumToggle = document.getElementById("settings-summary-toggle");
+                if (sumToggle) {
+                    sumToggle.checked = !!s.weekly_summary_enabled;
+                    sumToggle.disabled = !s.email_verified;
+                }
                 const remHint = document.getElementById("settings-reminder-hint");
                 if (remHint) remHint.textContent = s.email_verified
                     ? "One email at your chosen time if habits are still open today."
@@ -1516,6 +1521,8 @@ async function saveUserSettings() {
     };
     const remToggleEl = document.getElementById("settings-reminders-toggle");
     if (remToggleEl && !remToggleEl.disabled) payload.reminders_enabled = remToggleEl.checked;
+    const sumToggleEl = document.getElementById("settings-summary-toggle");
+    if (sumToggleEl && !sumToggleEl.disabled) payload.weekly_summary_enabled = sumToggleEl.checked;
     const remTimeVal = document.getElementById("settings-reminder-time")?.value;
     if (remTimeVal) payload.reminder_time = remTimeVal;
     const tzValue = document.getElementById("settings-timezone")?.value.trim();
@@ -1882,4 +1889,93 @@ async function postCheckinWithOffline(payload) {
         body: JSON.stringify(payload)
     });
     return { queued: false, res: res, data: await res.json() };
+}
+
+// ---- Insights modal ------------------------------------------------------------
+function closeInsightsModal() {
+    const m = document.getElementById("insights-modal");
+    if (m) m.style.display = "none";
+}
+
+function _el(tag, props, children) {
+    const e = document.createElement(tag);
+    Object.entries(props || {}).forEach(([k, v]) => {
+        if (k === "text") e.textContent = v;
+        else if (k === "style") e.style.cssText = v;
+        else e.setAttribute(k, v);
+    });
+    (children || []).forEach(c => e.appendChild(c));
+    return e;
+}
+
+function _statCard(label, value, sub, color) {
+    return _el("div", { style: "flex:1;min-width:120px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:0.6rem 0.75rem;" }, [
+        _el("div", { text: label, style: "font-size:0.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;" }),
+        _el("div", { text: value, style: "font-size:1.35rem;font-weight:800;color:" + (color || "#fff") + ";" }),
+        _el("div", { text: sub || "", style: "font-size:0.7rem;color:#94a3b8;min-height:1em;" })
+    ]);
+}
+
+function renderInsights(d) {
+    const body = document.getElementById("insights-body");
+    body.textContent = "";
+    const tw = d.this_week, lw = d.last_week;
+    const delta = d.delta_pct;
+    const deltaTxt = delta === null || delta === undefined ? "vs last week: n/a" : (delta >= 0 ? "+" : "") + delta + " pts vs last week";
+    const deltaColor = delta === null || delta === undefined ? "#94a3b8" : (delta >= 0 ? "#10b981" : "#f87171");
+
+    body.appendChild(_el("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.9rem;" }, [
+        _statCard("This week", tw.rate_pct + "%", deltaTxt, deltaColor),
+        _statCard("Last week", lw.rate_pct + "%", lw.completed + " of " + lw.eligible + " check-ins"),
+        _statCard("Last 30 days", String(d.last_30_days.completions), d.last_30_days.active_days + " active days"),
+        _statCard("Focus hours", String(d.last_30_days.hours), "last 30 days")
+    ]));
+
+    // 4-week trend bars
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 240 70");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Weekly completion trend");
+    svg.style.cssText = "width:100%;max-width:360px;height:auto;";
+    d.weekly_trend.forEach((w, i) => {
+        const h = Math.max(2, Math.round(w.rate_pct * 0.5));
+        const rect = document.createElementNS(svgNS, "rect");
+        rect.setAttribute("x", 12 + i * 58); rect.setAttribute("y", 52 - h);
+        rect.setAttribute("width", 40); rect.setAttribute("height", h); rect.setAttribute("rx", 4);
+        rect.setAttribute("fill", i === d.weekly_trend.length - 1 ? "#10b981" : "#38bdf8");
+        svg.appendChild(rect);
+        const t = document.createElementNS(svgNS, "text");
+        t.setAttribute("x", 32 + i * 58); t.setAttribute("y", 64); t.setAttribute("text-anchor", "middle");
+        t.setAttribute("font-size", 9); t.setAttribute("fill", "#94a3b8");
+        t.textContent = w.rate_pct + "%";
+        svg.appendChild(t);
+    });
+    body.appendChild(_el("div", { style: "margin-bottom:0.9rem;" }, [
+        _el("div", { text: "Weekly completion (last 4 weeks)", style: "font-size:0.75rem;color:#94a3b8;margin-bottom:0.3rem;" }), svg
+    ]));
+
+    const list = _el("ul", { style: "padding-left:1.1rem;margin:0 0 0.5rem;font-size:0.88rem;line-height:1.55;" });
+    (d.highlights || []).forEach(t => list.appendChild(_el("li", { text: t })));
+    body.appendChild(_el("div", { text: "Highlights", style: "font-size:0.78rem;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.3rem;" }));
+    body.appendChild(list);
+
+    if (!d.has_data) {
+        body.appendChild(_el("p", { text: "Tip: complete a few habits and come back - insights get sharper after about two weeks of data.", style: "font-size:0.78rem;color:#94a3b8;" }));
+    }
+}
+
+async function openInsightsModal() {
+    const m = document.getElementById("insights-modal");
+    if (!m) return;
+    m.style.display = "flex";
+    const body = document.getElementById("insights-body");
+    body.textContent = "Loading your insights…";
+    try {
+        const res = await fetch("/api/insights");
+        if (!res.ok) throw new Error("Could not load insights");
+        renderInsights(await res.json());
+    } catch (e) {
+        body.textContent = e.message;
+    }
 }

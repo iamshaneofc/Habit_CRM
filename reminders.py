@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 import auth
 import database
 import email_service
+import insights
 import schedule
 import timeutil
 from models import Habit, HabitLog, StreakFreeze, User
@@ -27,6 +28,9 @@ DEFAULT_REMINDER_TIME = "20:00"
 SEND_WINDOW_MINUTES = 180
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 UNSUBSCRIBE_PURPOSE = "unsubscribe_reminders"
+UNSUBSCRIBE_SUMMARY_PURPOSE = "unsubscribe_summary"
+SUMMARY_START_MINUTES = 8 * 60       # Monday 08:00 local
+SUMMARY_WINDOW_MINUTES = 180
 
 
 def valid_time(value: str) -> bool:
@@ -150,8 +154,67 @@ def send_due_reminders(db: Session = None, base_url: str = None) -> Dict[str, in
                 stats["sent"] += 1
             else:
                 stats["failed"] += 1
+        stats.update(send_due_summaries(db, base_url))
         logger.info("Reminder run: %s", stats)
         return stats
     finally:
         if own_session:
             db.close()
+
+
+def _compose_summary(user: User, ins: Dict, base_url: str):
+    lw = ins["last_week"]
+    prev = ins["weekly_trend"][1]
+    name = (user.display_name or user.full_name or user.email.split("@")[0]).split(" ")[0]
+    delta = lw["rate_pct"] - prev["rate_pct"] if prev["eligible"] else None
+    delta_txt = "" if delta is None else (f" ({'+' if delta >= 0 else ''}{delta} pts vs the week before)")
+    subject = f"Your week in habits: {lw['rate_pct']}%{delta_txt}"
+    lines = insights.make_highlights(ins, for_summary=True)
+    token = auth.create_purpose_token(user, UNSUBSCRIBE_SUMMARY_PURPOSE, days=365)
+    unsubscribe_page = f"{base_url}/unsubscribe?token={token}"
+    unsubscribe_api = f"{base_url}/api/reminders/unsubscribe?token={token}"
+    headline = (f"Last week you completed {lw['completed']} of {lw['eligible']} planned check-ins "
+                f"({lw['rate_pct']}%){delta_txt}" + (f" and logged {lw['hours']} focus hours." if lw["hours"] else "."))
+    text = (f"Hi {name},\n\nHere is your week in habits.\n\n{headline}\n\n"
+            + "\n".join(f"  - {l}" for l in lines) + f"\n\nOpen your dashboard: {base_url}/\n\n"
+            f"Don't want this summary? Unsubscribe: {unsubscribe_page}\n")
+    items = "".join(f"<li style='margin:6px 0'>{_esc(l)}</li>" for l in lines)
+    html = email_service._wrap_html(
+        "Your week in habits",
+        f"<p>Hi {_esc(name)},</p><p style='font-size:16px'><strong>{_esc(headline)}</strong></p>"
+        f"<ul style='padding-left:18px'>{items}</ul>" + email_service._button(f"{base_url}/", "Open my dashboard")
+        + f"<p style='font-size:12px'><a href='{unsubscribe_page}' style='color:#94a3b8'>Unsubscribe from weekly summaries</a></p>")
+    headers = {"List-Unsubscribe": f"<{unsubscribe_api}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+    return subject, text, html, headers
+
+
+def send_due_summaries(db: Session, base_url: str) -> Dict[str, int]:
+    """Monday-morning (local) recap of the previous week, once per week, only if there was something planned."""
+    stats = {"summaries_sent": 0, "summaries_failed": 0}
+    users = db.query(User).filter(
+        User.weekly_summary_enabled == True, User.is_active == True, User.email_verified == True  # noqa: E712
+    ).all()
+    for user in users:
+        tz_now = timeutil.now(user.timezone)
+        local_today = tz_now.date()
+        minutes_now = tz_now.hour * 60 + tz_now.minute
+        if tz_now.weekday() != 0 or not (SUMMARY_START_MINUTES <= minutes_now < SUMMARY_START_MINUTES + SUMMARY_WINDOW_MINUTES):
+            continue
+        if user.last_summary_week == local_today:
+            continue
+        claimed = db.query(User).filter(
+            User.id == user.id,
+            or_(User.last_summary_week.is_(None), User.last_summary_week < local_today),
+        ).update({"last_summary_week": local_today}, synchronize_session=False)
+        db.commit()
+        if claimed != 1:
+            continue
+        ins = insights.compute_for_user(db, user, local_today)
+        if not ins["last_week"]["eligible"]:
+            continue
+        subject, text, html, headers = _compose_summary(user, ins, base_url)
+        if email_service.send_email(user.email, subject, text, html, headers=headers):
+            stats["summaries_sent"] += 1
+        else:
+            stats["summaries_failed"] += 1
+    return stats

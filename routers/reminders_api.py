@@ -31,14 +31,24 @@ async def unsubscribe_api(request: Request, db: Session = Depends(get_db)):
             token = body.get("token") if isinstance(body, dict) else None
         except Exception:
             token = None
+    invalid = HTTPException(status_code=400, detail="This unsubscribe link is invalid or has expired. Turn the emails off in Settings instead.")
     user_id = auth.verify_purpose_token(token or "", reminders.UNSUBSCRIBE_PURPOSE)
+    if user_id:
+        user = db.query(User).filter(User.id == user_id).first()
+        if user is None:
+            raise invalid
+        if user.reminders_enabled:
+            user.reminders_enabled = False
+            db.commit()
+        return {"success": True, "message": "You will no longer receive habit reminder emails."}
+    user_id = auth.verify_purpose_token(token or "", reminders.UNSUBSCRIBE_SUMMARY_PURPOSE)
     user = db.query(User).filter(User.id == user_id).first() if user_id else None
     if user is None:
-        raise HTTPException(status_code=400, detail="This unsubscribe link is invalid or has expired. Turn reminders off in Settings instead.")
-    if user.reminders_enabled:
-        user.reminders_enabled = False
+        raise invalid
+    if user.weekly_summary_enabled:
+        user.weekly_summary_enabled = False
         db.commit()
-    return {"success": True, "message": "You will no longer receive habit reminder emails."}
+    return {"success": True, "message": "You will no longer receive the weekly summary email."}
 
 
 @router.post("/api/internal/send-reminders")

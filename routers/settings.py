@@ -34,8 +34,8 @@ async def update_settings_api(
     db: Session = Depends(get_db)
 ):
     user_id = current_user.id if current_user else None
-    if data.reminders_enabled and current_user is not None and not current_user.email_verified:
-        raise HTTPException(status_code=403, detail="Please verify your email address before enabling email reminders.")
+    if (data.reminders_enabled or data.weekly_summary_enabled) and current_user is not None and not current_user.email_verified:
+        raise HTTPException(status_code=403, detail="Please verify your email address before enabling email reminders or summaries.")
     updated = services.update_user_settings(
         db,
         user_id=user_id,
@@ -47,7 +47,8 @@ async def update_settings_api(
         theme_preference=data.theme_preference,
         notifications_enabled=data.notifications_enabled,
         reminders_enabled=data.reminders_enabled,
-        reminder_time=data.reminder_time
+        reminder_time=data.reminder_time,
+        weekly_summary_enabled=data.weekly_summary_enabled
     )
     return {"success": True, "settings": updated}
 

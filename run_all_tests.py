@@ -61,6 +61,7 @@ TEST_SUITES = [
     ("Step 10: Email Reminders", "tests/test_step10_reminders.py"),
     ("Step 11: PWA & Offline Check-ins", "tests/test_step11_pwa.py"),
     ("Deploy readiness (alembic CLI, pinned deps)", "tests/test_deploy_readiness.py"),
+    ("Step 12: Insights & Weekly Summary", "tests/test_step12_insights.py"),
     ("Notes API", "tests/test_notes_api.py"),
     ("Settings & Notifications API", "tests/test_settings_api.py"),
     ("Focus OS Features", "tests/test_focus_os_features.py"),

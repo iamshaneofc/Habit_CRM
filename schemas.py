@@ -148,6 +148,7 @@ class SettingsUpdateRequest(BaseModel):
     notifications_enabled: Optional[bool] = None
     reminders_enabled: Optional[bool] = None
     reminder_time: Optional[str] = Field(None, max_length=5)
+    weekly_summary_enabled: Optional[bool] = None
 
     @field_validator("reminder_time")
     @classmethod
